@@ -1,0 +1,923 @@
+'use strict';
+
+const $ = id => document.getElementById(id);
+const pages = {
+  home: 'Übersicht',
+  assistant: 'Lernassistent',
+  notes: 'Lernzettel',
+  cards: 'Karteikarten',
+  quiz: 'Quiz',
+  planner: 'Lernplaner',
+  grades: 'Notenübersicht',
+  share: 'Teilen & Sichern',
+  profiles: 'Profile'
+};
+
+const labels = {
+  notes: 'Lernzettel',
+  cards: 'Karteikarten',
+  tasks: 'Aufgaben',
+  grades: 'Noten',
+  quizzes: 'Quizfragen',
+  results: 'Quizversuche'
+};
+
+const types = Object.keys(labels);
+const materials = ['notes', 'cards', 'quizzes'];
+const storageKey = 'studypro-v2';
+const blank = () => Object.fromEntries(types.map(type => [type, []]));
+const id = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
+const text = (value, limit = 1000) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
+const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[char]);
+
+const today = () => new Date().toLocaleDateString('sv-SE');
+const dateLabel = value => value ? value.split('-').reverse().join('.') : 'Ohne Termin';
+const number = value => value.toLocaleString('de-DE', { maximumFractionDigits: 2 });
+
+function read(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+function cleanEntry(type, value) {
+  if (!value || typeof value !== 'object') return null;
+
+  const key = typeof value.id === 'number' && Number.isSafeInteger(value.id)
+    ? String(value.id) : text(value.id, 100) || id();
+  const subject = text(value.subject, 100) || 'Allgemein';
+  const title = text(value.title, 150);
+  const date = typeof value.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.date)
+    ? value.date : '';
+
+  switch (type) {
+    case 'notes': {
+      const body = text(value.body, 20000);
+      return title && body ? { id: key, title, subject, body } : null;
+    }
+    case 'cards': {
+      const front = text(value.front);
+      const back = text(value.back);
+      return front && back ? { id: key, subject, front, back } : null;
+    }
+    case 'tasks':
+      return title ? { id: key, title, subject, date, done: value.done === true } : null;
+    case 'grades': {
+      const grade = typeof value.value === 'number' ? value.value : Number(text(value.value).replace(',', '.'));
+      return text(value.subject) && Number.isFinite(grade) && grade >= 1 && grade <= 6
+        ? { id: key, subject, work: text(value.work, 150) || 'Leistung', value: grade } : null;
+    }
+    case 'quizzes': {
+      const question = text(value.question, 500);
+      const options = Array.isArray(value.options) ? value.options.map(item => text(item, 500)) : [];
+      const correct = value.correct;
+      if (!question || options.length !== 4 || options.some(option => !option)
+        || new Set(options.map(option => option.toLowerCase())).size !== 4
+        || !Number.isInteger(correct) || correct < 0 || correct > 3) return null;
+      return { id: key, subject, question, options, correct };
+    }
+    case 'results': {
+      const { score, total } = value;
+      return title && date && Number.isInteger(score) && Number.isInteger(total)
+        && total > 0 && score >= 0 && score <= total
+        ? { id: key, title, date, score, total } : null;
+    }
+    default:
+      return null;
+  }
+}
+
+function normalize(value) {
+  const clean = blank();
+  for (const type of types) {
+    if (!Array.isArray(value?.[type])) continue;
+    const entries = value[type].map(item => cleanEntry(type, item)).filter(Boolean);
+    clean[type] = [...new Map(entries.map(item => [item.id, item])).values()];
+  }
+  return clean;
+}
+
+function load() {
+  const saved = read(storageKey);
+  const profiles = Array.isArray(saved?.profiles)
+    ? saved.profiles.filter(item => text(item?.id) && text(item?.name))
+      .map(item => ({ id: item.id, name: text(item.name, 50), data: normalize(item.data) }))
+    : [];
+
+  if (profiles.length) {
+    const active = profiles.some(item => item.id === saved.active) ? saved.active : profiles[0].id;
+    return { profiles, active };
+  }
+
+  const old = read('studypro-data');
+  const first = { id: id(), name: text(old?.name, 50) || 'Gast', data: normalize(old) };
+  return { profiles: [first], active: first.id };
+}
+
+let state = load();
+let page = 'home';
+let edit = null;
+let search = '';
+let subjectFilter = '';
+let cardIndex = 0;
+let flipped = false;
+let quiz = null;
+let quizMode = 'mixed';
+let sourceId = '';
+let chat = [];
+let timer;
+
+const profile = (source = state) => source.profiles.find(item => item.id === source.active);
+const data = () => profile().data;
+const getEntry = (type, key) => data()[type].find(item => item.id === key);
+const subjects = entries => [...new Set(entries.map(entry => entry.subject))].sort((a, b) => a.localeCompare(b, 'de'));
+
+function announce(message) {
+  $('notice').textContent = message;
+  clearTimeout(timer);
+  timer = setTimeout(() => { $('notice').textContent = ''; }, 5000);
+}
+
+function save(change, message) {
+  const draft = JSON.parse(JSON.stringify(state));
+  change(draft, profile(draft));
+
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(draft));
+  } catch {
+    announce('Speichern fehlgeschlagen. Prüfe den lokalen Speicher deines Browsers.');
+    return false;
+  }
+
+  state = draft;
+  if (message) announce(message);
+  return true;
+}
+
+const button = (label, attributes = '', style = 'quiet') =>
+  `<button type="button" class="button ${style}" ${attributes}>${escape(label)}</button>`;
+const go = (label, target) => button(label, `data-page="${target}"`, 'secondary');
+const action = (label, name) => button(label, `data-action="${name}"`);
+const panel = content => `<section class="panel stack">${content}</section>`;
+const empty = label => `<p class="empty">${escape(label)}</p>`;
+const pill = label => `<span class="pill">${escape(label)}</span>`;
+const submit = label => `<button class="button" type="submit">${escape(label)}</button>`;
+
+function input(label, name, value = '', attributes = '') {
+  return `<label>${label}<input name="${name}" value="${escape(value)}" ${attributes}></label>`;
+}
+
+function area(label, name, value = '', attributes = '') {
+  return `<label>${label}<textarea name="${name}" ${attributes}>${escape(value)}</textarea></label>`;
+}
+
+function option(value, label, selected = '') {
+  return `<option value="${escape(value)}"${value === selected ? ' selected' : ''}>${escape(label)}</option>`;
+}
+
+function entryForm(type, heading, body, label) {
+  const editing = edit?.type === type;
+  return panel(`
+    <h2>${editing ? 'Eintrag bearbeiten' : heading}</h2>
+    <form id="entry-form" data-type="${type}">
+      ${body}
+      <div class="row">${submit(editing ? 'Änderungen speichern' : label)}${editing ? action('Abbrechen', 'cancel') : ''}</div>
+    </form>
+  `);
+}
+
+function editable(type) {
+  return edit?.type === type ? getEntry(type, edit.id) || {} : {};
+}
+
+function controls(type, item) {
+  const reference = `data-type="${type}" data-id="${escape(item.id)}"`;
+  return `<div class="row">
+    ${button('Bearbeiten', `data-action="edit" ${reference}`)}
+    ${button('Löschen', `data-action="delete" ${reference}`, 'danger')}
+  </div>`;
+}
+
+function dashboard() {
+  const { notes, cards, tasks, grades } = data();
+  const done = tasks.filter(task => task.done).length;
+  const stats = [
+    ['notes', notes.length, 'Lernzettel'],
+    ['cards', cards.length, 'Karteikarten'],
+    ['planner', tasks.length - done, 'Offene Aufgaben'],
+    ['grades', grades.length, 'Noten']
+  ];
+
+  return `
+    <section class="hero">
+      <h2>${profile().name === 'Gast' ? 'Willkommen bei StudyPro' : 'Hallo, ' + escape(profile().name)}</h2>
+      <p>Organisiere deinen Lernstoff und behalte deine Aufgaben im Blick.</p>
+      ${go('Lernaufgabe planen', 'planner')}
+    </section>
+    <div class="tiles">${stats.map(([target, count, label]) => `
+      <button class="tile" type="button" data-page="${target}">
+        <strong>${count}</strong><small>${label}</small>
+      </button>
+    `).join('')}</div>
+    <div class="columns">
+      ${panel(`<h2>Lernwerkzeuge</h2><div class="row">${go('Lernassistent', 'assistant')}${go('Quiz', 'quiz')}${go('Material teilen', 'share')}</div>`)}
+      ${panel(`<h2>Lernfortschritt</h2><p>${done} von ${tasks.length} Aufgaben erledigt</p>
+        <progress aria-label="Erledigte Aufgaben" value="${done}" max="${Math.max(tasks.length, 1)}"></progress>`)}
+    </div>
+  `;
+}
+
+function noteList() {
+  const query = search.trim().toLowerCase();
+  return data().notes.filter(note =>
+    [note.title, note.subject, note.body].join(' ').toLowerCase().includes(query)
+  ).map(note => `
+    <article class="item stack">
+      <div>${pill(note.subject)}<h3>${escape(note.title)}</h3></div>
+      <p class="pre">${escape(note.body)}</p>
+      <div class="row">${controls('notes', note)}
+        ${button('Im Assistenten nutzen', `data-action="use-note" data-id="${escape(note.id)}"`, 'secondary')}
+      </div>
+    </article>
+  `).join('') || empty(query ? 'Kein Lernzettel gefunden.' : 'Noch keine Lernzettel vorhanden.');
+}
+
+function notesScreen() {
+  const note = editable('notes');
+  return `<div class="columns">
+    ${entryForm('notes', 'Lernzettel erstellen',
+      input('Titel', 'title', note.title, 'required maxlength="150"') +
+      input('Fach', 'subject', note.subject, 'maxlength="100"') +
+      area('Inhalt', 'body', note.body, 'required maxlength="20000"'),
+      'Lernzettel speichern')}
+    ${panel(`<h2>Deine Lernzettel</h2>
+      <label>Lernzettel suchen<input id="search" type="search" value="${escape(search)}"></label>
+      <div class="stack" id="notes-list">${noteList()}</div>`)}
+  </div>`;
+}
+
+const filteredCards = () => data().cards.filter(card => !subjectFilter || card.subject === subjectFilter);
+
+function cardStage() {
+  const cards = filteredCards();
+  if (!cards.length) return empty('Für diese Auswahl gibt es keine Karten.');
+  cardIndex = Math.min(cardIndex, cards.length - 1);
+  const card = cards[cardIndex];
+  const disabled = cards.length < 2 ? 'disabled' : '';
+
+  return `
+    <button class="flash" type="button" data-action="flip">
+      <small>${flipped ? 'Antwort' : 'Frage'} · ${cardIndex + 1} von ${cards.length}</small>${escape(flipped ? card.back : card.front)}
+    </button>
+    <div class="row">
+      ${button('Zurück', `data-action="previous-card" ${disabled}`)}
+      ${action('Umdrehen', 'flip')}
+      ${button('Weiter', `data-action="next-card" ${disabled}`)}
+    </div>
+  `;
+}
+
+function cardsScreen() {
+  const card = editable('cards');
+  return `
+    <div class="columns">
+      ${entryForm('cards', 'Karteikarte erstellen',
+        input('Fach', 'subject', card.subject, 'maxlength="100"') +
+        area('Frage', 'front', card.front, 'required maxlength="1000"') +
+        area('Antwort', 'back', card.back, 'required maxlength="1000"'),
+        'Karte hinzufügen')}
+      ${panel(`<h2>Karteikarten üben</h2>
+        <label>Fach auswählen<select id="card-filter">
+          ${option('', 'Alle Fächer', subjectFilter)}
+          ${subjects(data().cards).map(subject => option(subject, subject, subjectFilter)).join('')}
+        </select></label>
+        <div class="stack" id="card-stage">${cardStage()}</div>`)}
+    </div>
+    <h2 class="section-title">Deine Karten</h2>
+    <div class="stack">${filteredCards().map(item => `
+      <article class="item row between">
+        <div>${pill(item.subject)}<h3>${escape(item.front)}</h3><p class="pre">${escape(item.back)}</p></div>
+        ${controls('cards', item)}
+      </article>
+    `).join('') || empty('Noch keine Karten in dieser Auswahl.')}</div>
+  `;
+}
+
+function plannerScreen() {
+  const task = editable('tasks');
+  const tasks = [...data().tasks].sort((a, b) =>
+    Number(a.done) - Number(b.done) || (a.date || '9999').localeCompare(b.date || '9999')
+  );
+
+  return `<div class="columns">
+    ${entryForm('tasks', 'Lernaufgabe planen',
+      input('Aufgabe', 'title', task.title, 'required maxlength="150"') +
+      input('Fach', 'subject', task.subject, 'maxlength="100"') +
+      input('Termin', 'date', task.date, 'type="date"'),
+      'Aufgabe hinzufügen')}
+    ${panel(`<h2>Deine Aufgaben</h2>${tasks.map(item => `
+      <article class="item row between">
+        <div>
+          <label class="check">
+            <input type="checkbox" data-task="${escape(item.id)}" ${item.done ? 'checked' : ''}>
+            ${escape(item.title)}
+          </label>
+          <small>${escape(item.subject)} · ${dateLabel(item.date)}${!item.done && item.date && item.date < today() ? ' · Überfällig' : ''}</small>
+        </div>
+        ${controls('tasks', item)}
+      </article>`).join('') || empty('Noch keine Aufgaben geplant.')}`)}
+  </div>`;
+}
+
+function gradesScreen() {
+  const grade = editable('grades');
+  const grades = data().grades;
+  const mean = entries => number(entries.reduce((sum, item) => sum + item.value, 0) / entries.length);
+
+  return `<div class="columns">
+    ${entryForm('grades', 'Note eintragen',
+      input('Fach', 'subject', grade.subject, 'required maxlength="100"') +
+      input('Leistung', 'work', grade.work, 'maxlength="150"') +
+      input('Note von 1 bis 6', 'value', grade.value === undefined ? '' : String(grade.value).replace('.', ','), 'required inputmode="decimal"'),
+      'Note speichern')}
+    ${panel(`<h2>Deine Noten</h2>${grades.length ? `
+      <p><strong>Durchschnitt ${mean(grades)}</strong> <small>ungewichtet</small></p>
+      <div class="row">${subjects(grades).map(subject => pill(subject + ' ' + mean(grades.filter(item => item.subject === subject)))).join('')}</div>
+      ${grades.map(item => `<article class="item row between">
+        <div><h3>${escape(item.subject)} · ${number(item.value)}</h3><small>${escape(item.work)}</small></div>
+        ${controls('grades', item)}
+      </article>`).join('')}
+    ` : empty('Noch keine Noten eingetragen.')}`)}
+  </div>`;
+}
+
+const examples = [
+  ['Mathematik', 'Wie viel ist ¾ + ⅛?', ['⅞', '½', '⅝', '¼'], 0],
+  ['Mathematik', 'Wie viel sind 15 % von 200?', ['15', '30', '25', '40'], 1],
+  ['Biologie', 'Welches Gas wird bei der Photosynthese freigesetzt?', ['Stickstoff', 'Kohlenstoffdioxid', 'Sauerstoff', 'Wasserstoff'], 2],
+  ['Biologie', 'Welches Organ pumpt Blut durch den Körper?', ['Lunge', 'Herz', 'Niere', 'Leber'], 1],
+  ['Englisch', 'Welche Form passt zu „She ___ to school every day“?', ['go', 'going', 'gone', 'goes'], 3],
+  ['Englisch', 'Was ist die Vergangenheitsform von „take“?', ['taked', 'taken', 'took', 'takes'], 2]
+].map(([subject, question, options, correct]) => ({ subject, question, options, correct }));
+
+function shuffle(entries) {
+  const list = [...entries];
+  for (let index = list.length - 1; index > 0; index--) {
+    const other = Math.floor(Math.random() * (index + 1));
+    [list[index], list[other]] = [list[other], list[index]];
+  }
+  return list;
+}
+
+function quizStage() {
+  if (!quiz) return empty('Wähle ein Quiz aus und starte eine Runde.');
+  if (quiz.finished) return `<h3>${quiz.score} von ${quiz.questions.length} Fragen richtig beantwortet.</h3>`;
+
+  const question = quiz.questions[quiz.index];
+  const answered = quiz.answer !== null;
+  return `
+    <small>Frage ${quiz.index + 1} von ${quiz.questions.length}</small>
+    <h3>${escape(question.question)}</h3>
+    <div class="answers stack">${question.options.map((label, index) => {
+      const style = answered && index === question.correct ? 'right' :
+        answered && index === quiz.answer ? 'wrong' : 'quiet';
+      return button(label, `data-answer="${index}" ${answered ? 'disabled' : ''}`, style);
+    }).join('')}</div>
+    ${answered ? `<p role="status">${quiz.answer === question.correct ? 'Richtig!' : 'Richtige Antwort: ' + escape(question.options[question.correct])}</p>
+      <div>${action(quiz.index + 1 === quiz.questions.length ? 'Ergebnis anzeigen' : 'Nächste Frage', 'next-question')}</div>` : ''}
+  `;
+}
+
+function quizScreen() {
+  const question = editable('quizzes');
+  const own = data().quizzes;
+  const options = option('mixed', 'Gemischtes Beispielquiz', quizMode) +
+    subjects(examples).map(subject => option(subject, subject, quizMode)).join('') +
+    subjects(own).map(subject => option('own:' + subject, 'Eigene Fragen · ' + subject, quizMode)).join('');
+
+  return `
+    <div class="columns">
+      ${panel(`<h2>Wissen testen</h2><form id="quiz-form">
+        <label>Quiz auswählen<select name="mode">${options}</select></label><div>${submit('Quiz starten')}</div>
+        </form><div class="stack" id="quiz-stage">${quizStage()}</div>`)}
+      ${entryForm('quizzes', 'Eigene Frage erstellen',
+        input('Frage', 'question', question.question, 'required maxlength="500"') +
+        input('Fach', 'subject', question.subject, 'maxlength="100"') +
+        [0, 1, 2, 3].map(index => input('Antwort ' + (index + 1), 'choice' + index, question.options?.[index], 'required maxlength="500"')).join('') +
+        `<label>Richtige Antwort<select name="correct">
+          ${[0, 1, 2, 3].map(index => option(String(index), 'Antwort ' + (index + 1), String(question.correct ?? 0))).join('')}
+        </select></label>`,
+        'Frage speichern')}
+    </div>
+    <h2 class="section-title">Deine Fragen</h2>
+    <div class="stack">${own.map(item => `<article class="item row between">
+      <div>${pill(item.subject)}<h3>${escape(item.question)}</h3></div>${controls('quizzes', item)}
+    </article>`).join('') || empty('Noch keine eigenen Fragen.')}</div>
+    <h2 class="section-title">Letzte Quizversuche</h2>
+    <div class="stack">${data().results.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8).map(item =>
+      `<div class="item row between"><span>${escape(item.title)} · ${dateLabel(item.date)}</span><strong>${item.score} / ${item.total}</strong></div>`
+    ).join('') || empty('Noch keine abgeschlossenen Versuche.')}</div>
+  `;
+}
+
+function startQuiz(mode) {
+  const own = mode.startsWith('own:');
+  const subject = own ? mode.slice(4) : mode;
+  const questions = (own ? data().quizzes : examples).filter(item => mode === 'mixed' || item.subject === subject);
+  if (!questions.length) return announce('Für diese Auswahl gibt es keine Fragen.');
+
+  quizMode = mode;
+  quiz = {
+    title: mode === 'mixed' ? 'Gemischtes Beispielquiz' : subject,
+    index: 0,
+    score: 0,
+    answer: null,
+    finished: false,
+    questions: shuffle(questions).map(item => {
+      const options = shuffle(item.options);
+      return { ...item, options, correct: options.indexOf(item.options[item.correct]) };
+    })
+  };
+  updateQuiz('[data-answer]');
+}
+
+function updateQuiz(focus) {
+  $('quiz-stage').innerHTML = quizStage();
+  if (focus) $('quiz-stage').querySelector(focus)?.focus();
+}
+
+function nextQuestion() {
+  if (!quiz || quiz.finished || quiz.answer === null) return;
+
+  if (quiz.index + 1 < quiz.questions.length) {
+    quiz.index++;
+    quiz.answer = null;
+    updateQuiz('[data-answer]');
+    return;
+  }
+
+  const result = {
+    id: id(), title: quiz.title, date: today(),
+    score: quiz.score, total: quiz.questions.length
+  };
+
+  if (save((draft, active) => active.data.results.unshift(result), 'Quizversuch gespeichert.')) {
+    quiz.finished = true;
+    render();
+  }
+}
+
+const prompts = [
+  ['Lernzettel zusammenfassen', 'Fasse den Lernzettel in Stichpunkten zusammen.'],
+  ['Lernfrage erstellen', 'Erstelle eine Lernfrage zum Lernzettel.'],
+  ['Lerntipps', 'Welche Lerntipps helfen beim Auswendiglernen?']
+];
+
+const explanations = [
+  [/photosynthese|fotosynthese|chloroplast/, 'Bei der Photosynthese nutzen Pflanzen Lichtenergie. Aus Wasser und Kohlenstoffdioxid bilden sie Glukose. Dabei geben sie Sauerstoff ab.'],
+  [/bruch|brüc|nenner/, 'Der Nenner gibt die Anzahl gleich großer Teile an. Der Zähler sagt, wie viele Teile gemeint sind. Zum Addieren bringst du die Brüche auf denselben Nenner: ½ + ¼ = ²⁄₄ + ¼ = ¾.'],
+  [/prozent/, 'Prozent bedeutet „von hundert“. 15 % von 200 sind 200 × 15 ÷ 100 = 30.'],
+  [/simple past|englische vergangenheit/, 'Das Simple Past beschreibt abgeschlossene Handlungen in der Vergangenheit. Regelmäßige Verben enden meist auf -ed, zum Beispiel work → worked.'],
+  [/lerntipp|lernmethode|auswendig|wiederhol/, 'Lies einen kurzen Abschnitt. Deck ihn ab und erkläre ihn aus dem Gedächtnis. Prüfe danach deine Antwort und wiederhole schwierige Stellen am nächsten Tag.']
+];
+
+function chatContent() {
+  return '<p class="bubble">Wähle einen Lernzettel aus oder stell eine Frage.</p>' + chat.map((item, index) => `
+    <div class="bubble ${item.user ? 'user' : ''}">
+      <p class="pre">${escape(item.text)}</p>
+      ${item.card ? `<details><summary>Lösung anzeigen</summary><p>${escape(item.card.back)}</p></details>
+        ${button(item.saved ? 'Karte gespeichert' : 'Als Karteikarte speichern',
+          `data-action="save-chat-card" data-index="${index}" ${item.saved ? 'disabled' : ''}`, 'secondary')}` : ''}
+    </div>
+  `).join('');
+}
+
+function assistantScreen() {
+  return panel(`
+    <h2>Lernassistent</h2>
+    <p class="muted">Der Assistent durchsucht Lernzettel und verwendet vorbereitete Erklärungen. Alles läuft regelbasiert im Browser, ohne externe KI-API.</p>
+    <label>Quelle auswählen<select id="source-note">
+      ${option('', 'Passenden Lernzettel suchen', sourceId)}
+      ${data().notes.map(note => option(note.id, note.title, sourceId)).join('')}
+    </select></label>
+    <div class="row">${prompts.map(([label], index) => button(label, `data-prompt="${index}"`, 'secondary')).join('')}</div>
+    <div class="stack" id="chat" role="log" aria-label="Chatverlauf">${chatContent()}</div>
+    <form id="assistant-form">
+      ${input('Deine Frage', 'question', '', 'required maxlength="600" placeholder="z. B. Erkläre Photosynthese"')}
+      <div>${submit('Frage senden')}</div>
+    </form>
+  `);
+}
+
+function respond(question) {
+  const lower = question.toLowerCase();
+  const summary = /fasse|zusammenfass|stichpunkt/.test(lower);
+  const practice = /lernfrage|quizfrage|karteikarte|abfragen/.test(lower);
+  const ignore = new Set(['den', 'der', 'das', 'die', 'von', 'und', 'wie', 'was', 'zum', 'bitte',
+    'erkläre', 'finde', 'fasse', 'zusammen', 'lernzettel', 'stichpunkten', 'erstelle', 'eine', 'lernfrage']);
+  const words = [...new Set((lower.match(/[\p{L}\d]{3,}/gu) || []).filter(word => !ignore.has(word)))];
+  const score = value => words.filter(word => value.toLowerCase().includes(word)).length;
+  const matches = data().notes.map(note => ({
+    note, score: 3 * score(note.title + ' ' + note.subject) + score(note.body)
+  })).sort((a, b) => b.score - a.score);
+
+  const first = matches[0];
+  const source = getEntry('notes', sourceId) || (first?.score > 0 ? first.note : null)
+    || ((summary || practice) && data().notes.length === 1 ? data().notes[0] : null);
+
+  if (source) {
+    const lines = source.body.split(/\n+|(?<=[.!?])\s+/).map(line => line.trim()).filter(Boolean);
+    const ranked = lines.map((line, index) => ({ line, index, score: score(line) }))
+      .sort((a, b) => b.score - a.score || a.index - b.index);
+
+    if (practice) {
+      for (const { line } of ranked) {
+        if (line.length > 330) continue;
+        const terms = [...line.matchAll(/[\p{L}]{5,}/gu)].sort((a, b) => b[0].length - a[0].length);
+        const term = terms.find(item => words.includes(item[0].toLowerCase())) || terms[0];
+        if (!term) continue;
+        const front = line.slice(0, term.index) + '___' + line.slice(term.index + term[0].length);
+        return { text: `Lückentext aus „${source.title}“\n\n${front}`, card: { subject: source.subject, front, back: term[0] } };
+      }
+      return { text: 'Ergänze einen kurzen Satz mit einem Fachbegriff, damit ich eine Lücke bilden kann.' };
+    }
+
+    const selected = (summary ? ranked : ranked.filter(item => item.score > 0)).slice(0, 4);
+    if (selected.length) {
+      selected.sort((a, b) => a.index - b.index);
+      const points = selected.map(({ line }) => '• ' + (line.length > 350 ? line.slice(0, 349) + '…' : line));
+      return { text: `${summary ? 'Stichpunkte' : 'Passende Textstellen'} aus „${source.title}“\n\n${points.join('\n')}` };
+    }
+  }
+
+  if (summary || practice) return { text: 'Wähle zuerst einen Lernzettel aus oder lege einen neuen an.' };
+  return {
+    text: explanations.find(([pattern]) => pattern.test(lower))?.[1]
+      || 'Dazu finde ich keine passende Textstelle. Lege einen Lernzettel an oder frage mich nach Photosynthese, Brüchen, Prozentrechnung, Simple Past oder Lerntipps.'
+  };
+}
+
+function ask(question) {
+  chat.push({ text: question, user: true }, respond(question));
+  chat = chat.slice(-40);
+  $('chat').innerHTML = chatContent();
+  $('chat').scrollTop = $('chat').scrollHeight;
+}
+
+function shareScreen() {
+  const entries = materials.flatMap(type => data()[type].map(item => [type, item]));
+  return `<div class="columns">
+    ${panel(`<h2>Lernmaterial teilen</h2><p class="muted">Wähle die Einträge aus, die du als Datei weitergeben willst.</p>
+      ${entries.length ? `<form id="export-form">
+        <div class="row">${action('Alle auswählen', 'select-all')}${action('Auswahl aufheben', 'select-none')}</div>
+        ${entries.map(([type, item]) => `<label class="item check">
+          <input type="checkbox" name="entry" value="${escape(JSON.stringify([type, item.id]))}" checked>
+          <span>${escape(item.title || item.front || item.question)} <small>· ${labels[type]}</small></span>
+        </label>`).join('')}
+        <div>${submit('Auswahl herunterladen')}</div>
+      </form>` : empty('Erstelle zuerst Lernmaterialien.')}`)}
+    ${panel(`<h2>Profil sichern und importieren</h2>
+      <p class="muted">Die Sicherung enthält auch Aufgaben, Noten und Quizversuche. Ein Import ergänzt das aktive Profil um neue Einträge.</p>
+      <div>${action('Profilsicherung herunterladen', 'backup')}</div>
+      <label>StudyPro-Datei auswählen<input id="import-file" type="file" accept=".json,application/json"></label>`)}
+  </div>`;
+}
+
+function download(kind, entries) {
+  const payload = JSON.stringify({ app: 'StudyPro', version: 2, kind, data: entries }, null, 2);
+  const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = kind === 'backup' ? 'studypro-profilsicherung.json' : 'studypro-lernmaterial.json';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  announce('Download gestartet.');
+}
+
+async function importFile(file) {
+  if (!file) return;
+  const target = state.active;
+  let incoming;
+  try {
+    const payload = JSON.parse(await file.text());
+    if (payload?.app === 'StudyPro' && payload.version === 2 && ['materials', 'backup'].includes(payload.kind)) {
+      const keys = payload.kind === 'backup' ? types : materials;
+      if (!keys.every(type => Array.isArray(payload.data?.[type]))) throw new Error();
+      incoming = normalize(Object.fromEntries(keys.map(type => [type, payload.data[type]])));
+    } else if (['notes', 'cards', 'tasks', 'grades'].every(type => Array.isArray(payload?.[type]))) {
+      incoming = normalize(payload);
+    } else {
+      throw new Error();
+    }
+  } catch {
+    return announce('Diese Datei ist keine gültige StudyPro-Datei.');
+  }
+
+  if (target !== state.active) return announce('Wähle die Datei im gewünschten Profil erneut aus.');
+
+  const additions = types.flatMap(type => {
+    const existing = new Set(data()[type].map(item => item.id));
+    return incoming[type].filter(item => !existing.has(item.id)).map(item => [type, item]);
+  });
+
+  if (!additions.length) return announce('Keine neuen Einträge in dieser Datei.');
+  const message = additions.length === 1 ? '1 neuer Eintrag importiert.' : `${additions.length} neue Einträge importiert.`;
+  if (save((draft, active) => {
+    for (const [type, item] of additions) active.data[type].push(item);
+  }, message)) render();
+}
+
+function profilesScreen() {
+  return `<div class="columns">
+    ${panel(`<h2>Lokale Profile</h2><p class="muted">Jedes Profil hat eigene Daten in diesem Browser.</p>
+      ${state.profiles.map(item => `<article class="item row between">
+        <h3>${escape(item.name)}</h3>
+        ${item.id === state.active ? pill('Aktiv') : button('Profil öffnen', `data-action="switch-profile" data-id="${escape(item.id)}"`, 'secondary')}
+      </article>`).join('')}`)}
+    ${panel(`<h2>Neues Profil</h2><form id="profile-create">
+      ${input('Name', 'name', '', 'required maxlength="50"')}<div>${submit('Profil erstellen')}</div>
+      </form><h2>Aktives Profil umbenennen</h2><form id="profile-rename">
+      ${input('Profilname', 'name', profile().name, 'required maxlength="50"')}<div>${submit('Namen speichern')}</div>
+      </form>`)}
+  </div>`;
+}
+
+function resetProfileView() {
+  edit = null;
+  search = subjectFilter = sourceId = '';
+  cardIndex = 0;
+  flipped = false;
+  quizMode = 'mixed';
+  quiz = null;
+  chat = [];
+}
+
+function changeProfile(value, create) {
+  const name = text(value, 50);
+  if (!name) return announce('Gib einen Profilnamen ein.');
+  if (state.profiles.some(item =>
+    (create || item.id !== state.active) && item.name.toLowerCase() === name.toLowerCase()
+  )) return announce('Dieser Profilname ist bereits vergeben.');
+
+  if (save((draft, active) => {
+    if (create) {
+      const key = id();
+      draft.profiles.push({ id: key, name, data: blank() });
+      draft.active = key;
+    } else {
+      active.name = name;
+    }
+  }, create ? 'Profil erstellt und geöffnet.' : 'Profilname gespeichert.')) {
+    if (create) resetProfileView();
+    render();
+  }
+}
+
+const screens = {
+  home: dashboard, assistant: assistantScreen, notes: notesScreen,
+  cards: cardsScreen, quiz: quizScreen, planner: plannerScreen,
+  grades: gradesScreen, share: shareScreen, profiles: profilesScreen
+};
+
+function render() {
+  $('page-title').textContent = pages[page];
+  $('profile-label').textContent = profile().name;
+  for (const item of $('nav').querySelectorAll('button')) {
+    if (item.dataset.page === page) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  }
+  $('view').innerHTML = screens[page]();
+  if ($('chat')) $('chat').scrollTop = $('chat').scrollHeight;
+}
+
+function route() {
+  const hash = location.hash.slice(1);
+  const next = Object.hasOwn(pages, hash) ? hash : 'home';
+  if (next !== page) edit = null;
+  page = next;
+  render();
+  $('page-title').focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
+function navigate(target) {
+  if (location.hash === '#' + target) route();
+  else location.hash = target;
+}
+
+function saveEntry(type, values) {
+  const previous = editable(type);
+  if (type === 'tasks') values.done = previous.done ?? false;
+  if (type === 'quizzes') {
+    values.options = [0, 1, 2, 3].map(index => values['choice' + index]);
+    values.correct = Number(values.correct);
+  }
+
+  const item = cleanEntry(type, { ...values, id: previous.id || id() });
+  if (!item) {
+    const message = type === 'grades' ? 'Gib ein Fach und eine Note zwischen 1 und 6 ein.'
+      : type === 'quizzes' ? 'Gib eine Frage und vier unterschiedliche Antworten ein.'
+      : 'Fülle die Pflichtfelder aus.';
+    return announce(message);
+  }
+
+  if (save((draft, active) => {
+    const list = active.data[type];
+    const index = list.findIndex(entry => entry.id === item.id);
+    if (index >= 0) list[index] = item;
+    else list.unshift(item);
+  }, 'Eintrag gespeichert.')) {
+    edit = null;
+    if (type === 'notes') search = '';
+    if (type === 'cards') {
+      subjectFilter = '';
+      cardIndex = 0;
+      flipped = false;
+    }
+    render();
+    $('entry-form')?.querySelector('input, textarea')?.focus({ preventScroll: true });
+  }
+}
+
+document.addEventListener('click', event => {
+  const control = event.target.closest('button');
+  if (!control || control.disabled) return;
+
+  const target = control.dataset;
+  if (target.page) return navigate(target.page);
+  if (target.prompt !== undefined) return ask(prompts[Number(target.prompt)][1]);
+
+  if (target.answer !== undefined && quiz && quiz.answer === null && !quiz.finished) {
+    quiz.answer = Number(target.answer);
+    if (quiz.answer === quiz.questions[quiz.index].correct) quiz.score++;
+    return updateQuiz('[data-action="next-question"]');
+  }
+
+  switch (target.action) {
+    case 'edit':
+      edit = { type: target.type, id: target.id };
+      render();
+      $('entry-form')?.querySelector('input, textarea')?.focus();
+      break;
+    case 'cancel':
+      edit = null;
+      render();
+      break;
+    case 'delete':
+      if (confirm('Diesen Eintrag löschen?') && save((draft, active) => {
+        active.data[target.type] = active.data[target.type].filter(item => item.id !== target.id);
+      }, 'Eintrag gelöscht.')) {
+        if (edit?.id === target.id && edit.type === target.type) edit = null;
+        if (target.type === 'notes' && sourceId === target.id) sourceId = '';
+        if (target.type === 'cards') {
+          flipped = false;
+          if (!subjects(data().cards).includes(subjectFilter)) subjectFilter = '';
+        }
+        render();
+      }
+      break;
+    case 'use-note':
+      sourceId = target.id;
+      navigate('assistant');
+      break;
+    case 'flip':
+      flipped = !flipped;
+      $('card-stage').innerHTML = cardStage();
+      $('card-stage').querySelector('.flash')?.focus({ preventScroll: true });
+      break;
+    case 'previous-card':
+    case 'next-card': {
+      const length = filteredCards().length;
+      if (!length) break;
+      cardIndex = (cardIndex + length + (target.action === 'next-card' ? 1 : -1)) % length;
+      flipped = false;
+      $('card-stage').innerHTML = cardStage();
+      $('card-stage').querySelector(`[data-action="${target.action}"]`)?.focus({ preventScroll: true });
+      break;
+    }
+    case 'next-question':
+      nextQuestion();
+      break;
+    case 'save-chat-card': {
+      const message = chat[Number(target.index)];
+      if (message?.card && !message.saved && save((draft, active) => {
+        active.data.cards.unshift({ id: id(), ...message.card });
+      }, 'Karteikarte gespeichert.')) {
+        message.saved = true;
+        control.disabled = true;
+        control.textContent = 'Karte gespeichert';
+      }
+      break;
+    }
+    case 'backup':
+      download('backup', data());
+      break;
+    case 'select-all':
+    case 'select-none':
+      $('export-form').querySelectorAll('[name="entry"]').forEach(item => {
+        item.checked = target.action === 'select-all';
+      });
+      break;
+    case 'switch-profile':
+      if (state.profiles.some(item => item.id === target.id) && save(draft => {
+        draft.active = target.id;
+      }, 'Profil gewechselt.')) {
+        resetProfileView();
+        render();
+      }
+      break;
+  }
+});
+
+$('view').addEventListener('input', event => {
+  if (event.target.id === 'search') {
+    search = event.target.value;
+    $('notes-list').innerHTML = noteList();
+  }
+});
+
+$('view').addEventListener('change', event => {
+  const control = event.target;
+
+  if (control.id === 'card-filter') {
+    subjectFilter = control.value;
+    cardIndex = 0;
+    flipped = false;
+    render();
+    $('card-filter').focus({ preventScroll: true });
+  }
+
+  if (control.id === 'source-note') sourceId = control.value;
+
+  if (control.id === 'import-file') {
+    const file = control.files[0];
+    control.value = '';
+    importFile(file);
+  }
+
+  if (control.dataset.task) {
+    const taskId = control.dataset.task;
+    if (save((draft, active) => {
+      const task = active.data.tasks.find(item => item.id === taskId);
+      if (task) task.done = control.checked;
+    }, control.checked ? 'Aufgabe erledigt.' : 'Aufgabe wieder geöffnet.')) {
+      render();
+      [...$('view').querySelectorAll('[data-task]')]
+        .find(item => item.dataset.task === taskId)?.focus({ preventScroll: true });
+    } else {
+      control.checked = !control.checked;
+    }
+  }
+});
+
+$('view').addEventListener('submit', event => {
+  event.preventDefault();
+  const form = event.target;
+  const fields = new FormData(form);
+
+  switch (form.id) {
+    case 'entry-form':
+      saveEntry(form.dataset.type, Object.fromEntries(fields));
+      break;
+    case 'quiz-form':
+      startQuiz(fields.get('mode'));
+      break;
+    case 'assistant-form': {
+      const question = text(fields.get('question'), 600);
+      if (question) {
+        ask(question);
+        form.reset();
+      }
+      break;
+    }
+    case 'profile-create':
+      changeProfile(fields.get('name'), true);
+      break;
+    case 'profile-rename':
+      changeProfile(fields.get('name'), false);
+      break;
+    case 'export-form': {
+      const selected = new Set(fields.getAll('entry'));
+      if (!selected.size) return announce('Wähle mindestens einen Eintrag.');
+      const entries = Object.fromEntries(materials.map(type => [
+        type,
+        data()[type].filter(item => selected.has(JSON.stringify([type, item.id])))
+      ]));
+      download('materials', entries);
+      break;
+    }
+  }
+});
+
+$('nav').innerHTML = Object.entries(pages).map(([key, label]) =>
+  `<button type="button" class="nav-button" data-page="${key}">${escape(label)}</button>`
+).join('');
+
+window.addEventListener('hashchange', route);
+route();
