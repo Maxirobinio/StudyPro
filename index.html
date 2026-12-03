@@ -1,38 +1,129 @@
+
+
 <!doctype html>
 <html lang="de">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#38235c">
+  <meta
+    name="description"
+    content="Erstelle Lernzettel und Karteikarten, teste dein Wissen im Quiz und organisiere deine Aufgaben und Noten mit StudyPro."
+  >
+
   <title>StudyPro · Dein Lernbereich</title>
+
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./responsive.css">
-  <meta name="robots" content="noindex, nofollow">
   <script src="./script.js" defer></script>
 </head>
+
 <body>
   <div class="shell">
     <aside class="sidebar">
-      <div class="brand"><span aria-hidden="true">✦</span> StudyPro</div>
-      <nav id="nav" aria-label="Lernbereiche"></nav>
+      <div class="brand">
+        <span aria-hidden="true">✦</span>
+        StudyPro
+      </div>
+
+      <nav id="nav" aria-label="Hauptnavigation">
+        <a class="nav-button" href="#home" aria-current="page">Übersicht</a>
+        <a class="nav-button" href="#assistant">Lernassistent</a>
+        <a class="nav-button" href="#notes">Lernzettel</a>
+        <a class="nav-button" href="#cards">Karteikarten</a>
+        <a class="nav-button" href="#quiz">Quiz</a>
+        <a class="nav-button" href="#planner">Lernplaner</a>
+        <a class="nav-button" href="#grades">Notenübersicht</a>
+        <a class="nav-button" href="#share">Teilen &amp; Sichern</a>
+        <a class="nav-button" href="#profiles">Profile</a>
+      </nav>
     </aside>
 
     <main>
       <header class="topbar">
         <h1 id="page-title" tabindex="-1">Übersicht</h1>
-        <button id="profile-label" class="button secondary" type="button" data-page="profiles">
+
+        <button
+          id="profile-label"
+          class="button secondary"
+          type="button"
+          data-page="profiles"
+          aria-label="Aktives Profil anzeigen oder Profil wechseln"
+        >
           Gast
         </button>
       </header>
 
-      <div id="view"></div>
-
       <noscript>
-        <p>Aktiviere JavaScript in deinem Browser, um StudyPro zu verwenden.</p>
+        <p class="item">
+          Aktiviere JavaScript in deinem Browser, um Lernmaterialien zu speichern,
+          Karteikarten zu üben und Quizfragen zu beantworten.
+        </p>
       </noscript>
+
+      <div id="view">
+        <section class="hero" aria-labelledby="welcome-title">
+          <h2 id="welcome-title">Willkommen bei StudyPro</h2>
+          <p>Was möchtest du heute lernen?</p>
+          <a class="button secondary" href="#planner">Lernaufgabe planen</a>
+        </section>
+
+        <section aria-labelledby="tools-title">
+          <h2 id="tools-title" class="section-title">Deine Lernwerkzeuge</h2>
+
+          <div class="tiles">
+            <a class="tile" href="#notes">
+              <strong>Lernzettel</strong>
+              <small>Stoff nach Fach sammeln und durchsuchen</small>
+            </a>
+
+            <a class="tile" href="#cards">
+              <strong>Karteikarten</strong>
+              <small>Fragen beantworten und die Lösung aufdecken</small>
+            </a>
+
+            <a class="tile" href="#quiz">
+              <strong>Quiz</strong>
+              <small>Wissen testen und eigene Fragen erstellen</small>
+            </a>
+
+            <a class="tile" href="#assistant">
+              <strong>Lernassistent</strong>
+              <small>Aus einem Lernzettel Stichpunkte und Lernfragen erstellen</small>
+            </a>
+          </div>
+        </section>
+
+        <div class="columns">
+          <section class="panel stack" aria-labelledby="plan-title">
+            <h2 id="plan-title">Aufgaben und Noten</h2>
+            <p class="muted">
+              Plane deine nächste Lerneinheit oder trage das Ergebnis
+              deiner letzten Klassenarbeit ein.
+            </p>
+
+            <div class="row">
+              <a class="button secondary" href="#planner">Lernplan öffnen</a>
+              <a class="button quiet" href="#grades">Note eintragen</a>
+            </div>
+          </section>
+
+          <section class="panel stack" aria-labelledby="share-title">
+            <h2 id="share-title">Lernmaterial teilen</h2>
+            <p class="muted">
+              Wähle einzelne Lernzettel, Karteikarten oder Quizfragen zum
+              Weitergeben aus. Du kannst auch dein gesamtes Profil sichern.
+            </p>
+
+            <div class="row">
+              <a class="button secondary" href="#share">Teilen &amp; Sichern öffnen</a>
+            </div>
+          </section>
+        </div>
+      </div>
     </main>
   </div>
 
-  <div id="notice" role="status"></div>
+  <div id="notice" role="status" aria-live="polite"></div>
 </body>
 </html>
