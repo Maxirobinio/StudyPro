@@ -1,0 +1,77 @@
+/* Der Browser wählt das Layout anhand der verfügbaren Breite. */
+
+@media (max-width: 1100px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebar {
+    position: static;
+    height: auto;
+    padding: 12px 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .brand {
+    margin-bottom: 9px;
+  }
+
+  nav {
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  }
+
+  .nav-button {
+    min-height: 44px;
+    text-align: center;
+  }
+
+  main {
+    padding-top: 21px;
+  }
+}
+
+/* Handy und schmale iPad-Fenster, etwa in Split View. */
+@media (max-width: 699px) {
+  nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .nav-button {
+    padding: 6px 4px;
+    font-size: .85rem;
+    overflow-wrap: anywhere;
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .panel, .item {
+    padding: 12px;
+  }
+
+  #chat {
+    max-height: min(390px, 55dvh);
+  }
+}
+
+/* Größere Touchflächen auf Geräten mit Touch-Eingabe. */
+@media (any-pointer: coarse) {
+  .button,
+  .nav-button,
+  .check {
+    min-height: 44px;
+  }
+
+  input:not([type="checkbox"]),
+  textarea,
+  select {
+    min-height: 44px;
+    font-size: max(1rem, 16px);
+  }
+}
