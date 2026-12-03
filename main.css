@@ -506,3 +506,35 @@ progress {
       box-shadow 150ms ease;
   }
 }
+#account-dialog {
+  width: min(420px, calc(100% - 28px));
+  max-height: 85dvh;
+  overflow: auto;
+  padding: clamp(18px, 4vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 20px 70px rgb(34 27 70 / 22%);
+}
+
+#account-dialog::backdrop {
+  background: rgb(26 18 46 / 55%);
+}
+
+#account-dialog [hidden] {
+  display: none;
+}
+
+#account-dialog input,
+#account-dialog button {
+  min-height: 44px;
+}
+
+#account-message {
+  color: var(--muted);
+}
+
+#account-message:empty {
+  display: none;
+}
