@@ -928,3 +928,17 @@ $('nav').innerHTML = Object.entries(pages).map(([key, label]) =>
 
 window.addEventListener('hashchange', route);
 route();
+window.addEventListener('studypro-account-changed', event => {
+  const accountId = event.detail?.uid;
+
+  const nextKey = accountId
+    ? `${guestStorageKey}:konto:${accountId}`
+    : guestStorageKey;
+
+  if (storageKey === nextKey) return;
+
+  storageKey = nextKey;
+  resetProfileView();
+  state = load();
+  render();
+});
