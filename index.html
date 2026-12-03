@@ -1,14 +1,38 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="de">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="robots" content="noindex, nofollow">
-    <link href="./main.css" rel="stylesheet">
-    <title>StudyPro</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#38235c">
+  <title>StudyPro · Dein Lernbereich</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./responsive.css">
+  <meta name="robots" content="noindex, nofollow">
+  <script src="./script.js" defer></script>
 </head>
 <body>
-<h1>Hello World</h1>
-<h2>ich bin drin</h2>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span aria-hidden="true">✦</span> StudyPro</div>
+      <nav id="nav" aria-label="Lernbereiche"></nav>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <h1 id="page-title" tabindex="-1">Übersicht</h1>
+        <button id="profile-label" class="button secondary" type="button" data-page="profiles">
+          Gast
+        </button>
+      </header>
+
+      <div id="view"></div>
+
+      <noscript>
+        <p>Aktiviere JavaScript in deinem Browser, um StudyPro zu verwenden.</p>
+      </noscript>
+    </main>
+  </div>
+
+  <div id="notice" role="status"></div>
 </body>
 </html>
