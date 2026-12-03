@@ -52,6 +52,9 @@
         >
           Gast
         </button>
+        <button id="open-account" class="button secondary" type="button">
+  Anmelden
+</button>
       </header>
 
       <noscript>
@@ -125,5 +128,65 @@
   </div>
 
   <div id="notice" role="status" aria-live="polite"></div>
+  <dialog id="account-dialog" aria-labelledby="account-title">
+  <div class="stack">
+    <div class="row between">
+      <h2 id="account-title">StudyPro-Konto</h2>
+
+      <form method="dialog">
+        <button class="button quiet" type="submit" aria-label="Kontofenster schließen">
+          Schließen
+        </button>
+      </form>
+    </div>
+
+    <form id="account-form" hidden>
+      <label>
+        E-Mail-Adresse
+        <input
+          id="account-email"
+          type="email"
+          autocomplete="username"
+          required
+        >
+      </label>
+
+      <label>
+        Passwort
+        <input
+          id="account-password"
+          type="password"
+          autocomplete="current-password"
+          required
+        >
+      </label>
+
+      <button id="account-submit" class="button" type="submit">
+        Anmelden
+      </button>
+
+      <div class="row">
+        <button id="account-mode" class="button quiet" type="button">
+          Neues Konto erstellen
+        </button>
+
+        <button id="account-reset" class="button quiet" type="button">
+          Passwort vergessen
+        </button>
+      </div>
+    </form>
+
+    <section id="account-session" class="stack" hidden>
+      <p>Angemeldet als <strong id="account-address"></strong></p>
+      <button id="account-logout" class="button secondary" type="button">
+        Abmelden
+      </button>
+    </section>
+
+    <p id="account-message" role="status" aria-live="polite"></p>
+  </div>
+</dialog>
+
+<script type="module" src="./account.js"></script>
 </body>
 </html>
