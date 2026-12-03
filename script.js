@@ -24,7 +24,8 @@ const labels = {
 
 const types = Object.keys(labels);
 const materials = ['notes', 'cards', 'quizzes'];
-const storageKey = 'studypro-v2';
+const guestStorageKey = 'studypro-v2';
+let storageKey = guestStorageKey;
 const blank = () => Object.fromEntries(types.map(type => [type, []]));
 const id = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
 const text = (value, limit = 1000) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
@@ -113,8 +114,14 @@ function load() {
     return { profiles, active };
   }
 
-  const old = read('studypro-data');
-  const first = { id: id(), name: text(old?.name, 50) || 'Gast', data: normalize(old) };
+  const old = storageKey === guestStorageKey ? read('studypro-data') : null;
+  const defaultName = storageKey === guestStorageKey ? 'Gast' : 'Mein Lernprofil';
+
+const first = {
+  id: id(),
+  name: text(old?.name, 50) || defaultName,
+  data: normalize(old)
+};
   return { profiles: [first], active: first.id };
 }
 
