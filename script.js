@@ -723,7 +723,27 @@ function shareScreen() {
     ${panel(`<h2>Profil sichern und importieren</h2>
       <p class="muted">Die Sicherung enthält auch Aufgaben, Noten und Quizversuche. Ein Import ergänzt das aktive Profil um neue Einträge.</p>
       <div>${action('Profilsicherung herunterladen', 'backup')}</div>
-      <label>StudyPro-Datei auswählen<input id="import-file" type="file" accept=".json,application/json"></label>`)}
+      <label>StudyPro-Datei auswählen<input id="import-file" type="file" accept=".json,application/json"></label>`)}    ${panel(`
+
+      <h2>Lernfortschritt</h2>
+
+      <p>
+        ${pill(profile().progress.xp + ' XP insgesamt')}
+      </p>
+
+      <p class="muted">
+        Tagesübersicht für das aktive Profil
+        mit Aufgaben, Quiz und XP.
+      </p>
+
+      <div>
+        ${action(
+          'Fortschritt als CSV herunterladen',
+          'export-progress'
+        )}
+      </div>
+
+    `)}
   </div>`;
 }
 
@@ -943,6 +963,11 @@ document.addEventListener('click', event => {
   }
 
   switch (target.action) {
+          case 'export-progress':
+
+      exportProgress();
+
+      break;
     case 'edit':
       edit = { type: target.type, id: target.id };
       render();
@@ -1163,3 +1188,101 @@ window.addEventListener('studypro-account-changed', event => {
   state = load();
   render();
 });
+// =========================================
+// STUDYPRO – LERNFORTSCHRITT EXPORTIEREN
+// =========================================
+
+function exportProgress() {
+
+  const { days } = profile().progress;
+  const results = data().results;
+
+  const dates = new Set([
+    ...Object.keys(days),
+    ...results.map(r => r.date)
+  ]);
+
+  const rows = [
+    'Datum;Aufgaben mit XP;Quizversuche;Richtige Antworten;Fragen;Tagesziel erreicht;Tages-XP'
+  ];
+
+  for (const date of [...dates].sort()) {
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      continue;
+    }
+
+    const actions = days[date]?.actions ?? [];
+
+    const tasks = actions.filter(
+      a => a.startsWith('task:')
+    ).length;
+
+    const quizzes = results.filter(
+      r => r.date === date
+    );
+
+    const reached = actions.length >= dailyGoal;
+
+    const xp = actions.length * 10
+      + (reached ? 30 : 0);
+
+    rows.push([
+
+      date,
+
+      tasks,
+
+      quizzes.length,
+
+      quizzes.reduce(
+        (sum, r) => sum + r.score, 0
+      ),
+
+      quizzes.reduce(
+        (sum, r) => sum + r.total, 0
+      ),
+
+      reached ? 'Ja' : 'Nein',
+
+      xp
+
+    ].join(';'));
+
+  }
+
+  if (rows.length === 1) {
+
+    return announce(
+      'Noch keine Lernaktivitäten vorhanden.'
+    );
+
+  }
+
+  const file = new Blob(
+    ['\uFEFF', rows.join('\r\n')],
+    {
+      type: 'text/csv;charset=utf-8'
+    }
+  );
+
+  const link = document.createElement('a');
+
+  link.href = URL.createObjectURL(file);
+
+  link.download =
+    'StudyPro-Fortschritt-' + today() + '.csv';
+
+  document.body.append(link);
+
+  link.click();
+
+  link.remove();
+
+  setTimeout(() => {
+    URL.revokeObjectURL(link.href);
+  }, 30000);
+
+  announce('Download gestartet.');
+
+}
