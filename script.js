@@ -56,12 +56,6 @@ function read(key) {
 
     return null;
   }
-} {
-  try {
-    return JSON.parse(localStorage.getItem(key) || 'null');
-  } catch {
-    return null;
-  }
 }
 
 function cleanEntry(type, value) {
