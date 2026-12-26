@@ -188,7 +188,22 @@ function save(change, message) {
   change(draft, profile(draft));
 
   try {
-    localStorage.setItem(storageKey, JSON.stringify(draft));
+   if (
+  lastSnapshot === undefined ||
+  localStorage.getItem(storageKey) !== lastSnapshot
+) {
+  announce(
+    'Speicherstand unlesbar oder geändert. Kopiere offene Eingaben und lade die Seite neu.'
+  );
+
+  return false;
+}
+
+const raw = JSON.stringify(draft);
+
+localStorage.setItem(storageKey, raw);
+
+lastSnapshot = raw;
   } catch {
     announce('Speichern fehlgeschlagen. Prüfe den lokalen Speicher deines Browsers.');
     return false;
@@ -709,7 +724,12 @@ function changeProfile(value, create) {
   if (save((draft, active) => {
     if (create) {
       const key = id();
-      draft.profiles.push({ id: key, name, data: blank() });
+     draft.profiles.push(
+  prepareProfile({
+    id: key,
+    name
+  })
+);
       draft.active = key;
     } else {
       active.name = name;
@@ -739,7 +759,11 @@ function render() {
 
 function route() {
   const hash = location.hash.slice(1);
-  const next = Object.hasOwn(pages, hash) ? hash : 'home';
+  const next =
+  Object.hasOwn(pages, hash) &&
+  typeof screens[hash] === 'function'
+    ? hash
+    : 'home';
   if (next !== page) edit = null;
   page = next;
   render();
@@ -956,10 +980,47 @@ $('view').addEventListener('submit', event => {
   }
 });
 
-$('nav').innerHTML = Object.entries(pages).map(([key, label]) =>
-  `<button type="button" class="nav-button" data-page="${key}">${escape(label)}</button>`
-).join('');
+function buildNavigation() {
+  const navigation = $('nav');
 
+  navigation.replaceChildren();
+
+  for (const [key, label] of Object.entries(pages)) {
+    if (typeof screens[key] !== 'function') {
+      continue;
+    }
+
+    const link = document.createElement('button');
+
+    link.type = 'button';
+    link.className = 'nav-button';
+    link.dataset.page = key;
+    link.textContent = label;
+
+    navigation.append(link);
+  }
+}
+
+function registerPage(key, label, screen) {
+  if (
+    !/^[a-z][a-z0-9-]*$/.test(key) ||
+    key in pages ||
+    !text(label) ||
+    typeof screen !== 'function'
+  ) {
+    throw new Error(
+      'Ungültiger oder bereits belegter Lernbereich.'
+    );
+  }
+
+  pages[key] = label;
+  screens[key] = screen;
+
+  buildNavigation();
+  route();
+}
+
+buildNavigation();
 window.addEventListener('hashchange', route);
 route();
 window.addEventListener('studypro-account-changed', event => {
