@@ -295,7 +295,17 @@ lastSnapshot = raw;
 
 const button = (label, attributes = '', style = 'quiet') =>
   `<button type="button" class="button ${style}" ${attributes}>${escape(label)}</button>`;
-const go = (label, target) => button(label, `data-page="${target}"`, 'secondary');
+const go = (label, target) =>
+
+  isVisible(target)
+
+    ? button(
+        label,
+        `data-page="${target}"`,
+        'secondary'
+      )
+
+    : '';
 const action = (label, name) => button(label, `data-action="${name}"`);
 const panel = content => `<section class="panel stack">${content}</section>`;
 const empty = label => `<p class="empty">${escape(label)}</p>`;
@@ -347,23 +357,118 @@ function dashboard() {
     ['grades', grades.length, 'Noten']
   ];
 
+   // Sichtbare Übersichtskarten
+
+  const tiles = stats.filter(
+    ([key]) => isVisible(key)
+  );
+
+
+  // Sichtbare Lernwerkzeuge
+
+  const tools = [
+
+    go('Lernassistent', 'assistant'),
+
+    go('Quiz', 'quiz'),
+
+    go('Material teilen', 'share')
+
+  ].join('');
+
+
+  // Personalisierte Startseite
+
   return `
+
     <section class="hero">
-      <h2>${profile().name === 'Gast' ? 'Willkommen bei StudyPro' : 'Hallo, ' + escape(profile().name)}</h2>
-      <p>Organisiere deinen Lernstoff und behalte deine Aufgaben im Blick.</p>
+
+      <h2>
+
+        ${profile().name === 'Gast'
+
+          ? 'Willkommen bei StudyPro'
+
+          : 'Hallo, ' + escape(profile().name)}
+
+      </h2>
+
+      <p>
+        Organisiere deinen Lernstoff und behalte
+        deine Aufgaben im Blick.
+      </p>
+
       ${go('Lernaufgabe planen', 'planner')}
+
     </section>
-        ${dailyPanel()}
-    <div class="tiles">${stats.map(([target, count, label]) => `
-      <button class="tile" type="button" data-page="${target}">
-        <strong>${count}</strong><small>${label}</small>
-      </button>
-    `).join('')}</div>
-    <div class="columns">
-      ${panel(`<h2>Lernwerkzeuge</h2><div class="row">${go('Lernassistent', 'assistant')}${go('Quiz', 'quiz')}${go('Material teilen', 'share')}</div>`)}
-      ${panel(`<h2>Lernfortschritt</h2><p>${done} von ${tasks.length} Aufgaben erledigt</p>
-        <progress aria-label="Erledigte Aufgaben" value="${done}" max="${Math.max(tasks.length, 1)}"></progress>`)}
-    </div>
+
+
+    ${dailyPanel()}
+
+
+    ${tiles.length ? `
+
+      <div class="tiles">
+
+        ${tiles.map(([target, count, label]) => `
+
+          <button
+            class="tile"
+            type="button"
+            data-page="${target}"
+          >
+
+            <strong>${count}</strong>
+
+            <small>${label}</small>
+
+          </button>
+
+        `).join('')}
+
+      </div>
+
+    ` : ''}
+
+
+    ${tools || isVisible('planner') ? `
+
+      <div class="columns">
+
+        ${tools ? panel(`
+
+          <h2>Lernwerkzeuge</h2>
+
+          <div class="row">
+
+            ${tools}
+
+          </div>
+
+        `) : ''}
+
+
+        ${isVisible('planner') ? panel(`
+
+          <h2>Lernfortschritt</h2>
+
+          <p>
+            ${done} von ${tasks.length}
+            Aufgaben erledigt
+          </p>
+
+          <progress
+            aria-label="Erledigte Aufgaben"
+            value="${done}"
+            max="${Math.max(tasks.length, 1)}"
+          ></progress>
+
+        `) : ''}
+
+      </div>
+
+    ` : ''}
+
   `;
 }
 
@@ -376,7 +481,17 @@ function noteList() {
       <div>${pill(note.subject)}<h3>${escape(note.title)}</h3></div>
       <p class="pre">${escape(note.body)}</p>
       <div class="row">${controls('notes', note)}
-        ${button('Im Assistenten nutzen', `data-action="use-note" data-id="${escape(note.id)}"`, 'secondary')}
+      ${isVisible('assistant')
+
+  ? button(
+      'Im Assistenten nutzen',
+      `data-action="use-note" data-id="${escape(note.id)}"`,
+      'secondary'
+    )
+
+  : ''
+
+}
       </div>
     </article>
   `).join('') || empty(query ? 'Kein Lernzettel gefunden.' : 'Noch keine Lernzettel vorhanden.');
@@ -852,6 +967,32 @@ const screens = {
 
 function render() {
     applyDesign();
+    // Ausgeblendete Seiten berücksichtigen
+
+  if (!isVisible(page)) {
+
+    page = 'home';
+
+    history.replaceState(
+      null,
+      '',
+      '#home'
+    );
+
+  }
+
+
+  // Navigation aktualisieren
+
+  for (
+    const link of $('nav').querySelectorAll('button')
+  ) {
+
+    link.hidden = !isVisible(
+      link.dataset.page
+    );
+
+  }
   $('page-title').textContent = pages[page];
   $('profile-label').textContent = profile().name;
   for (const item of $('nav').querySelectorAll('button')) {
@@ -1099,6 +1240,32 @@ $('view').addEventListener('submit', event => {
   const fields = new FormData(form);
 
   switch (form.id) {
+          case 'visibility-form': {
+
+      const shown = fields.getAll('visible');
+
+      const hidden =
+        event.submitter?.value === 'all'
+
+          ? []
+
+          : optionalPages().filter(
+              key => !shown.includes(key)
+            );
+
+      if (save((draft, active) => {
+
+        active.settings.hiddenPages = hidden;
+
+      }, 'Auswahl gespeichert.')) {
+
+        render();
+
+      }
+
+      break;
+
+    }
     case 'entry-form':
       saveEntry(form.dataset.type, Object.fromEntries(fields));
       break;
@@ -1353,6 +1520,100 @@ registerPage(
   'design',
   'Design',
   designScreen
+);
+// =========================================
+// STUDYPRO – OPTIONENMENÜ
+// =========================================
+
+// Einstellbare Lernbereiche ermitteln
+
+function optionalPages() {
+
+  return Object.keys(pages).filter(key =>
+
+    ![
+      'home',
+      'profiles',
+      'options'
+    ].includes(key)
+
+  );
+
+}
+
+
+// Sichtbarkeit überprüfen
+
+function isVisible(key) {
+
+  const hidden = profile().settings.hiddenPages;
+
+  return !optionalPages().includes(key) ||
+    !Array.isArray(hidden) ||
+    !hidden.includes(key);
+
+}
+
+
+// Optionenmenü erstellen
+
+function optionsScreen() {
+
+  return panel(`
+
+    <h2>Meine Lernbereiche</h2>
+
+    <p>
+      Wähle, was du sehen möchtest.
+      Deine Daten bleiben erhalten.
+    </p>
+
+    <form id="visibility-form">
+
+      ${optionalPages().map(key => `
+
+        <label class="item check">
+
+          <input
+            type="checkbox"
+            name="visible"
+            value="${key}"
+            ${isVisible(key) ? 'checked' : ''}
+          >
+
+          ${escape(pages[key])}
+
+        </label>
+
+      `).join('')}
+
+      <div class="row">
+
+        ${submit('Auswahl speichern')}
+
+        <button
+          class="button secondary"
+          type="submit"
+          value="all"
+        >
+          Alle einblenden
+        </button>
+
+      </div>
+
+    </form>
+
+  `);
+
+}
+
+
+// Optionen zur Navigation hinzufügen
+
+registerPage(
+  'options',
+  'Optionen',
+  optionsScreen
 );
 window.addEventListener('studypro-account-changed', event => {
   const accountId = event.detail?.uid;
