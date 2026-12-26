@@ -1066,3 +1066,330 @@ html:is(
   }
 
 }
+/* =========================================
+   STUDYPRO – PROFILBILDER
+   ========================================= */
+
+
+/* Alten Profilpunkt entfernen */
+
+#profile-label::before {
+  display: none;
+}
+
+
+/* Profilbild allgemein */
+
+.avatar {
+
+  display: inline-flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  width: 52px;
+
+  height: 52px;
+
+  min-width: 52px;
+
+  aspect-ratio: 1;
+
+  border-radius: 50%;
+
+  object-fit: cover;
+
+  overflow: hidden;
+
+  flex-shrink: 0;
+
+  vertical-align: middle;
+
+  background: linear-gradient(
+    135deg,
+    var(--purple),
+    #292443
+  );
+
+  color: #ffffff;
+
+  font-size: 1.25rem;
+
+  font-weight: 750;
+
+  border: 2px solid var(--surface);
+
+  box-shadow:
+    0 0 0 2px var(--pale),
+    0 4px 12px rgb(0 0 0 / 10%);
+
+}
+
+
+/* =========================================
+   PROFILBILD IM KOPFBEREICH
+   ========================================= */
+
+#profile-label {
+
+  display: inline-flex;
+
+  align-items: center;
+
+  gap: 10px;
+
+  padding: 5px 15px 5px 6px;
+
+  min-height: 46px;
+
+  overflow-wrap: anywhere;
+
+}
+
+
+#profile-label .avatar {
+
+  width: 34px;
+
+  height: 34px;
+
+  min-width: 34px;
+
+  font-size: .95rem;
+
+  box-shadow: none;
+
+}
+
+
+/* =========================================
+   AKTIVES PROFIL
+   ========================================= */
+
+#active-avatar {
+
+  display: inline-flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+}
+
+
+#active-avatar .avatar {
+
+  width: 76px;
+
+  height: 76px;
+
+  min-width: 76px;
+
+  font-size: 1.7rem;
+
+  border: 3px solid var(--surface);
+
+  box-shadow:
+    0 0 0 3px var(--purple),
+    0 6px 18px rgb(0 0 0 / 12%);
+
+}
+
+
+/* =========================================
+   BILDAUSWAHL
+   ========================================= */
+
+.avatar-controls {
+
+  width: 100%;
+
+  min-width: 0;
+
+  padding: 16px;
+
+  margin-top: 12px;
+
+  background: var(--pale);
+
+  border-radius: var(--corner, 16px);
+
+  gap: 12px;
+
+}
+
+
+.avatar-controls small {
+
+  color: var(--text);
+
+  line-height: 1.5;
+
+}
+
+
+#avatar-file {
+
+  width: 100%;
+
+  min-width: 0;
+
+  padding: 8px;
+
+  background: var(--surface);
+
+  border: 1px solid var(--line);
+
+  border-radius: var(--corner, 12px);
+
+  cursor: pointer;
+
+}
+
+
+/* Dateiauswahlbutton */
+
+#avatar-file::file-selector-button {
+
+  background: var(--purple);
+
+  color: white;
+
+  border: none;
+
+  border-radius: var(--corner, 10px);
+
+  padding: 11px 16px;
+
+  margin-right: 12px;
+
+  font: inherit;
+
+  font-weight: 650;
+
+  cursor: pointer;
+
+}
+
+
+/* Bild entfernen */
+
+#remove-avatar {
+
+  color: #b42345;
+
+  background: var(--surface);
+
+  border: 1px solid #efb8c5;
+
+  min-height: 44px;
+
+}
+
+
+#remove-avatar:disabled {
+
+  opacity: .45;
+
+  cursor: default;
+
+}
+
+
+/* =========================================
+   ANIMATIONEN
+   ========================================= */
+
+@media (prefers-reduced-motion: no-preference) {
+
+  .avatar {
+
+    transition:
+      transform 180ms ease,
+      box-shadow 180ms ease;
+
+  }
+
+  #avatar-file::file-selector-button {
+
+    transition:
+      filter 180ms ease;
+
+  }
+
+}
+
+
+@media (hover: hover) and (pointer: fine) {
+
+  #profile-label:hover .avatar {
+
+    transform: scale(1.06);
+
+  }
+
+  #avatar-file::file-selector-button:hover {
+
+    filter: brightness(1.12);
+
+  }
+
+}
+
+
+/* =========================================
+   HANDY UND IPAD
+   ========================================= */
+
+@media (max-width: 600px) {
+
+  #profile-label {
+
+    gap: 7px;
+
+    padding: 5px 11px 5px 5px;
+
+  }
+
+  #profile-label .avatar {
+
+    width: 32px;
+
+    height: 32px;
+
+    min-width: 32px;
+
+  }
+
+  #active-avatar .avatar {
+
+    width: 66px;
+
+    height: 66px;
+
+    min-width: 66px;
+
+  }
+
+  .avatar-controls {
+
+    padding: 12px;
+
+  }
+
+  #avatar-file {
+
+    font-size: .9rem;
+
+  }
+
+  #avatar-file::file-selector-button {
+
+    padding: 10px;
+
+    min-height: 44px;
+
+  }
+
+}
