@@ -81,7 +81,7 @@ main {
   width: min(100%, 1170px);
   min-width: 0;
   margin-inline: auto;
-  padding: 30px clamp(15px, 2vw, 46px) 65px;
+  padding: 30px clamp(15px, 4vw, 46px) 65px;
 }
 
 .topbar, .row {
