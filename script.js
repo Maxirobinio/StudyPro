@@ -37,7 +37,26 @@ const today = () => new Date().toLocaleDateString('sv-SE');
 const dateLabel = value => value ? value.split('-').reverse().join('.') : 'Ohne Termin';
 const number = value => value.toLocaleString('de-DE', { maximumFractionDigits: 2 });
 
+let lastSnapshot;
+
 function read(key) {
+  try {
+    const raw = localStorage.getItem(key);
+
+    if (key === storageKey) {
+      lastSnapshot = raw;
+    }
+
+    return JSON.parse(raw ?? 'null');
+
+  } catch {
+    if (key === storageKey) {
+      lastSnapshot = undefined;
+    }
+
+    return null;
+  }
+} {
   try {
     return JSON.parse(localStorage.getItem(key) || 'null');
   } catch {
