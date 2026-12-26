@@ -496,15 +496,79 @@ progress {
   }
 }
 
+/* =========================================
+   STUDYPRO – ANIMATIONEN
+   ========================================= */
+
 @media (prefers-reduced-motion: no-preference) {
+
+  /* Sanfte Übergänge */
+
   .tile,
   .button,
   .nav-button {
     transition:
       background-color 150ms ease,
       border-color 150ms ease,
-      box-shadow 150ms ease;
+      box-shadow 150ms ease,
+      color 150ms ease,
+      filter 150ms ease,
+      transform 120ms ease-out;
   }
+
+  /* Schwebende Kacheln bei Mausbedienung */
+
+  @media (hover: hover) and (pointer: fine) {
+
+    .tile:hover {
+      transform: translateY(-3px);
+    }
+
+  }
+
+  /* Rückmeldung beim Anklicken und Antippen */
+
+  .tile:active,
+  .button:enabled:active,
+  .nav-button:active {
+    transform: scale(.97);
+  }
+
+  /* Kontofenster und Benachrichtigungen */
+
+  #account-dialog[open],
+  #notice:not(:empty) {
+    animation: study-enter 180ms ease-out;
+  }
+
+  /* Karteikarten */
+
+  #card-stage .flash {
+    animation: study-card 210ms ease-out;
+  }
+
+  /* Einblenden */
+
+  @keyframes study-enter {
+
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+
+  }
+
+  /* Räumliche Bewegung der Karteikarten */
+
+  @keyframes study-card {
+
+    from {
+      opacity: .6;
+      transform: perspective(800px) rotateY(-20deg);
+    }
+
+  }
+
 }
 #account-dialog {
   width: min(420px, calc(100% - 28px));
