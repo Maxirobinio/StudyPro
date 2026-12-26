@@ -764,9 +764,43 @@ function route() {
   typeof screens[hash] === 'function'
     ? hash
     : 'home';
-  if (next !== page) edit = null;
+    // Tatsächlichen Seitenwechsel erkennen
+
+  const changed = next !== page;
+
+  if (changed) edit = null;
+
   page = next;
+
   render();
+
+  // Sanfter Seitenwechsel
+
+  if (
+    changed &&
+    matchMedia(
+      '(prefers-reduced-motion: no-preference)'
+    ).matches
+  ) {
+
+    $('view').animate?.(
+      [
+        {
+          opacity: 0,
+          transform: 'translateY(8px)'
+        },
+        {
+          opacity: 1,
+          transform: 'translateY(0)'
+        }
+      ],
+      {
+        duration: 180,
+        easing: 'ease-out'
+      }
+    );
+
+  }
   $('page-title').focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
