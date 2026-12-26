@@ -257,7 +257,7 @@ function save(change, message, activity = null) {
       const bonus = day.actions.length === dailyGoal;
 
       progress.xp += bonus ? 40 : 10;
-
+      addSubjectXP(profile(draft), activity);
       message += bonus
         ? ' Tagesziel erreicht! +40 XP'
         : ' +10 XP';
@@ -1727,3 +1727,325 @@ function exportProgress() {
   announce('Download gestartet.');
 
 }
+// =========================================
+// STUDYPRO – FACHPUNKTE UND LERNZIELE
+// =========================================
+
+
+// Einheitliche Fachbezeichnungen
+
+function subjectKey(name) {
+
+  return 'fach:' +
+    text(name, 100).toLowerCase();
+
+}
+
+
+// =========================================
+// FACHPUNKTE VERGEBEN
+// =========================================
+
+function addSubjectXP(active, activity) {
+
+  let name;
+
+  // Aufgaben auswerten
+
+  if (activity.startsWith('task:')) {
+
+    name = active.data.tasks.find(
+      task => task.id === activity.slice(5)
+    )?.subject;
+
+  }
+
+  // Fachquiz auswerten
+
+  else if (
+    activity.startsWith('quiz:') &&
+    quizMode !== 'mixed'
+  ) {
+
+    name = active.data.results.find(
+      result => result.id === activity.slice(5)
+    )?.title;
+
+  }
+
+  if (!name) return;
+
+
+  // Fachspeicher vorbereiten
+
+  const scores =
+    active.progress.subjects ??= {};
+
+  const key = subjectKey(name);
+
+  const entry = scores[key] ??= {
+
+    name: name,
+    xp: 0
+
+  };
+
+
+  // Punkte hinzufügen
+
+  entry.xp += 10;
+
+}
+
+
+// =========================================
+// FACHZIELE – BENUTZEROBERFLÄCHE
+// =========================================
+
+function goalsScreen() {
+
+  const scores =
+    profile().progress.subjects ?? {};
+
+  const names = new Map();
+
+
+  // Vorhandene Schulfächer erkennen
+
+  for (const item of [
+
+    ...examples,
+    ...data().tasks,
+    ...data().quizzes
+
+  ]) {
+
+    names.set(
+      subjectKey(item.subject),
+      item.subject
+    );
+
+  }
+
+
+  // Bereits gespeicherte Fächer laden
+
+  for (const entry of Object.values(scores)) {
+
+    names.set(
+      subjectKey(entry.name),
+      entry.name
+    );
+
+  }
+
+
+  // Alphabetisch sortieren
+
+  const cards = [...names.values()]
+
+    .sort((a, b) => a.localeCompare(b, 'de'))
+
+    .map(name => {
+
+      const {
+        xp = 0,
+        goal
+      } = scores[subjectKey(name)] ?? {};
+
+
+      // Fachkarte erstellen
+
+      return panel(`
+
+        <div class="row between">
+
+          <h2>${escape(name)}</h2>
+
+          ${pill(xp + ' XP')}
+
+        </div>
+
+
+        ${goal ? `
+
+          <progress
+            aria-label="Fortschritt in ${escape(name)}"
+            max="${escape(goal)}"
+            value="${Math.min(xp, goal)}">
+          </progress>
+
+
+          <strong>
+
+            ${xp >= goal
+
+              ? 'Ziel erreicht!'
+
+              : 'Noch ' + (goal - xp) + ' XP'}
+
+          </strong>
+
+        ` : `
+
+          <p>
+            Noch kein Ziel festgelegt.
+          </p>
+
+        `}
+
+
+        <form data-goal="${escape(name)}">
+
+          ${input(
+            'Ziel in XP',
+            'goal',
+            goal ?? '',
+            'type="number" min="10" max="1000000" step="10" placeholder="z. B. 100"'
+          )}
+
+          ${submit('Ziel speichern')}
+
+        </form>
+
+      `);
+
+    }).join('');
+
+
+  // Gesamte Seite erstellen
+
+  return `
+
+    <div class="stack">
+
+      ${panel(`
+
+        <h2>Meine Fachziele</h2>
+
+        <p>
+          Aufgaben und Fachquiz bringen
+          jeweils 10 Fach-XP.
+        </p>
+
+        <p>
+          Tagesboni und gemischte Quiz zählen
+          nur für die Gesamt-XP.
+        </p>
+
+        <p class="muted">
+          Zum Entfernen eines Ziels das
+          Eingabefeld leeren und speichern.
+        </p>
+
+      `)}
+
+
+      <div class="columns">
+
+        ${cards}
+
+      </div>
+
+    </div>
+
+  `;
+
+}
+
+
+// =========================================
+// FACHZIELE SPEICHERN
+// =========================================
+
+$('view').addEventListener('submit', event => {
+
+  const form = event.target;
+
+  const name = form.dataset.goal;
+
+  if (!name) return;
+
+  event.preventDefault();
+
+
+  const raw = form.elements.goal.value;
+
+  const goal = Number(raw);
+
+
+  // Eingaben überprüfen
+
+  if (
+
+    raw && (
+
+      !Number.isInteger(goal) ||
+
+      goal < 10 ||
+
+      goal > 1000000 ||
+
+      goal % 10 !== 0
+
+    )
+
+  ) {
+
+    return announce(
+      'Bitte gib ein Vielfaches von 10 bis 1.000.000 ein.'
+    );
+
+  }
+
+
+  // Änderungen speichern
+
+  if (save((draft, active) => {
+
+    const scores =
+      active.progress.subjects ??= {};
+
+    const entry =
+      scores[subjectKey(name)] ??= {
+
+        name: name,
+        xp: 0
+
+      };
+
+
+    if (raw) {
+
+      entry.goal = goal;
+
+    } else {
+
+      delete entry.goal;
+
+    }
+
+  },
+
+  raw
+    ? 'Fachziel gespeichert.'
+    : 'Fachziel entfernt.'
+
+  )) {
+
+    render();
+
+  }
+
+});
+
+
+// =========================================
+// FACHZIELE ZUR NAVIGATION HINZUFÜGEN
+// =========================================
+
+registerPage(
+  'goals',
+  'Fachziele',
+  goalsScreen
+);
