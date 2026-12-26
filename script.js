@@ -992,7 +992,63 @@ function profilesScreen() {
   return `<div class="columns">
     ${panel(`<h2>Lokale Profile</h2><p class="muted">Jedes Profil hat eigene Daten in diesem Browser.</p>
       ${state.profiles.map(item => `<article class="item row between">
-        <h3>${escape(item.name)}</h3>
+              <div class="row">
+
+          <span
+            ${item.id === state.active
+              ? 'id="active-avatar"'
+              : ''}
+          >
+
+            ${avatar(item)}
+
+          </span>
+
+          <h3>${escape(item.name)}</h3>
+
+        </div>
+
+
+        ${item.id === state.active ? `
+
+          <div class="stack avatar-controls">
+
+            <label>
+
+              Profilbild auswählen
+
+              <input
+                id="avatar-file"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+              >
+
+            </label>
+
+
+            <small>
+
+              JPG, PNG oder WebP bis 10 MB.
+              Das Bild wird automatisch
+              mittig zugeschnitten.
+
+            </small>
+
+
+            <button
+              type="button"
+              class="button quiet"
+              id="remove-avatar"
+              ${item.avatar ? '' : 'disabled'}
+            >
+
+              Bild entfernen
+
+            </button>
+
+          </div>
+
+        ` : ''}
         ${item.id === state.active ? pill('Aktiv') : button('Profil öffnen', `data-action="switch-profile" data-id="${escape(item.id)}"`, 'secondary')}
       </article>`).join('')}`)}
     ${panel(`<h2>Neues Profil</h2><form id="profile-create">
@@ -1074,7 +1130,7 @@ function render() {
 
   }
   $('page-title').textContent = pages[page];
-  $('profile-label').textContent = profile().name;
+ showProfileLabel();
   for (const item of $('nav').querySelectorAll('button')) {
     if (item.dataset.page === page) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
@@ -2241,3 +2297,302 @@ registerPage(
   menu(false);
 
 })();
+// =========================================
+// STUDYPRO – PROFILBILDER
+// =========================================
+
+
+// Profilbild oder Anfangsbuchstaben anzeigen
+
+function avatar(item) {
+
+  const src = item.avatar;
+
+  if (
+    typeof src === 'string' &&
+    src.startsWith('data:image/jpeg;base64,')
+  ) {
+
+    return `
+      <img
+        class="avatar"
+        alt=""
+        src="${escape(src)}"
+      >
+    `;
+
+  }
+
+  const initial =
+    Array.from(item.name)[0] || '?';
+
+  return `
+
+    <span
+      class="avatar"
+      aria-hidden="true"
+    >
+
+      ${escape(initial.toUpperCase())}
+
+    </span>
+
+  `;
+
+}
+
+
+// =========================================
+// PROFILNAME UND BILD AKTUALISIEREN
+// =========================================
+
+function showProfileLabel() {
+
+  $('profile-label').innerHTML =
+
+    avatar(profile()) +
+
+    escape(profile().name);
+
+}
+
+
+// =========================================
+// PROFILBILD SPEICHERN
+// =========================================
+
+function saveAvatar(photo) {
+
+  // Speichergröße überprüfen
+
+  if (photo) {
+
+    const copy = JSON.parse(
+      JSON.stringify(state)
+    );
+
+    profile(copy).avatar = photo;
+
+    if (
+      new Blob([
+        JSON.stringify(copy)
+      ]).size > 900000
+    ) {
+
+      return announce(
+        'Das Bild würde die Grenze von 900 KB für den Kontostand überschreiten.'
+      );
+
+    }
+
+  }
+
+
+  // Bild im aktiven Profil speichern
+
+  if (save((draft, active) => {
+
+    active.avatar = photo;
+
+  },
+
+  photo
+    ? 'Profilbild gespeichert.'
+    : 'Profilbild entfernt.'
+
+  )) {
+
+    showProfileLabel();
+
+    $('active-avatar').innerHTML =
+      avatar(profile());
+
+    $('remove-avatar').disabled = !photo;
+
+  }
+
+}
+
+
+// =========================================
+// BILD AUSWÄHLEN UND VERARBEITEN
+// =========================================
+
+$('view').addEventListener(
+  'change',
+
+  async event => {
+
+    const picker = event.target;
+
+    if (picker.id !== 'avatar-file') return;
+
+    const file = picker.files[0];
+
+    picker.value = '';
+
+    if (!file) return;
+
+
+    // Dateiformat und Größe überprüfen
+
+    if (
+
+      ![
+        'image/jpeg',
+        'image/png',
+        'image/webp'
+      ].includes(file.type)
+
+      || file.size > 10 * 1024 * 1024
+
+    ) {
+
+      return announce(
+        'Bitte JPG, PNG oder WebP mit höchstens 10 MB wählen.'
+      );
+
+    }
+
+
+    const key = storageKey;
+
+    const activeId = state.active;
+
+    const url = URL.createObjectURL(file);
+
+    picker.disabled = true;
+
+    $('remove-avatar').disabled = true;
+
+
+    try {
+
+      const img = new Image();
+
+      img.src = url;
+
+      await img.decode();
+
+
+      // Profilwechsel berücksichtigen
+
+      if (
+
+        !picker.isConnected ||
+
+        key !== storageKey ||
+
+        activeId !== state.active
+
+      ) {
+
+        return;
+
+      }
+
+
+      // Bild auf 192 × 192 Pixel verkleinern
+
+      const canvas =
+        document.createElement('canvas');
+
+      canvas.width = 192;
+
+      canvas.height = 192;
+
+      const ctx = canvas.getContext('2d');
+
+
+      // Hintergrund für transparente Bilder
+
+      ctx.fillStyle = '#ffffff';
+
+      ctx.fillRect(0, 0, 192, 192);
+
+
+      // Automatischer mittiger Bildzuschnitt
+
+      const w = img.naturalWidth;
+
+      const h = img.naturalHeight;
+
+      const side = Math.min(w, h);
+
+      ctx.drawImage(
+
+        img,
+
+        (w - side) / 2,
+
+        (h - side) / 2,
+
+        side,
+
+        side,
+
+        0,
+
+        0,
+
+        192,
+
+        192
+
+      );
+
+
+      // Bild komprimieren und speichern
+
+      saveAvatar(
+
+        canvas.toDataURL(
+          'image/jpeg',
+          0.8
+        )
+
+      );
+
+    } catch {
+
+      if (picker.isConnected) {
+
+        announce(
+          'Bild konnte nicht verarbeitet werden.'
+        );
+
+      }
+
+    } finally {
+
+      URL.revokeObjectURL(url);
+
+      if (picker.isConnected) {
+
+        picker.disabled = false;
+
+        $('remove-avatar').disabled =
+          !profile().avatar;
+
+      }
+
+    }
+
+  }
+
+);
+
+
+// =========================================
+// PROFILBILD ENTFERNEN
+// =========================================
+
+$('view').addEventListener('click', event => {
+
+  if (event.target.id === 'remove-avatar') {
+
+    saveAvatar(null);
+
+  }
+
+});
