@@ -755,3 +755,314 @@ html:is(
 .design-choice[data-shape] {
   border-radius: var(--corner, 12px);
 }
+/* =========================================
+   STUDYPRO – DESIGN UPDATE
+   ========================================= */
+
+
+/* Versteckte Navigationselemente */
+
+#nav[hidden],
+.menu-toggle[hidden],
+.nav-button[hidden] {
+  display: none;
+}
+
+
+/* =========================================
+   MENÜBUTTON
+   ========================================= */
+
+.menu-toggle {
+
+  margin-left: auto;
+
+  font-size: 1rem;
+
+  letter-spacing: normal;
+
+  min-height: 44px;
+
+}
+
+
+/* =========================================
+   KOPFBEREICH
+   ========================================= */
+
+.topbar {
+
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr) auto auto;
+
+  gap: 10px;
+
+}
+
+
+#profile-label {
+
+  max-width: min(32vw, 220px);
+
+  white-space: normal;
+
+}
+
+
+/* =========================================
+   PERSONALISIERTE STARTSEITE
+   ========================================= */
+
+.home-top {
+
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1.15fr)
+    minmax(0, 1fr);
+
+  gap: 18px;
+
+  margin-bottom: 18px;
+
+}
+
+
+/* Begrüßungsbereich */
+
+.home-top .hero {
+
+  padding: clamp(20px, 3vw, 36px);
+
+  overflow-wrap: anywhere;
+
+}
+
+
+.home-top .hero small {
+
+  color: white;
+
+  font-weight: 600;
+
+}
+
+
+.home-top h2 {
+
+  margin-top: 6px;
+
+}
+
+
+/* Tagesziel */
+
+.home-top .panel {
+
+  align-content: center;
+
+}
+
+
+.home-top .panel p {
+
+  color: var(--muted);
+
+  font-size: .94rem;
+
+}
+
+
+.home-top .row:empty {
+
+  display: none;
+
+}
+
+
+/* Einzelne Bereiche automatisch verbreitern */
+
+.home-top ~ .columns > :only-child {
+
+  grid-column: 1 / -1;
+
+}
+
+
+/* =========================================
+   ÜBERSICHTSKARTEN
+   ========================================= */
+
+#view .tiles {
+
+  display: flex;
+
+  flex-wrap: wrap;
+
+  margin: 0 0 18px;
+
+}
+
+
+#view .tile {
+
+  flex: 1 1 20%;
+
+}
+
+
+/* Feste Farben je Lernbereich */
+
+#view .tile[data-page="planner"] {
+
+  --accent: #85520d;
+
+  --tint: #fff3da;
+
+}
+
+
+#view .tile[data-page="grades"] {
+
+  --accent: #325db9;
+
+  --tint: #eaf0ff;
+
+}
+
+
+#view .tile[data-page="cards"] {
+
+  --accent: #167052;
+
+  --tint: #e5f5ee;
+
+}
+
+
+/* =========================================
+   COMPUTER UND GROSSE BILDSCHIRME
+   ========================================= */
+
+@media (min-width: 1101px) {
+
+  #nav {
+
+    gap: 6px;
+
+  }
+
+
+  .sidebar .nav-button {
+
+    min-height: 44px;
+
+  }
+
+
+  #nav [data-page="profiles"] {
+
+    margin-top: 12px;
+
+  }
+
+}
+
+
+/* =========================================
+   IPAD UND TABLETS
+   ========================================= */
+
+@media (max-width: 1100px) {
+
+  .sidebar .brand {
+
+    margin: 0;
+
+  }
+
+
+  #nav:not([hidden]) {
+
+    margin-top: 12px;
+
+  }
+
+}
+
+
+/* =========================================
+   KLEINE TABLETS UND HANDYS
+   ========================================= */
+
+@media (max-width: 800px) {
+
+  .home-top {
+
+    grid-template-columns: minmax(0, 1fr);
+
+    gap: 12px;
+
+  }
+
+
+  #view .tile {
+
+    flex-basis: 44%;
+
+  }
+
+}
+
+
+/* =========================================
+   HANDYOPTIMIERUNG
+   ========================================= */
+
+@media (max-width: 600px) {
+
+  .topbar {
+
+    grid-template-columns:
+      minmax(0, 1fr) auto;
+
+  }
+
+
+  #page-title {
+
+    grid-column: 1 / -1;
+
+    font-size: 1.7rem;
+
+  }
+
+
+  #profile-label {
+
+    max-width: 100%;
+
+    justify-self: start;
+
+  }
+
+
+  #nav {
+
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+
+  }
+
+
+  #nav .nav-button {
+
+    text-align: left;
+
+    padding: 10px;
+
+  }
+
+}
