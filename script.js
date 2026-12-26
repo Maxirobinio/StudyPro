@@ -183,7 +183,57 @@ function announce(message) {
   timer = setTimeout(() => { $('notice').textContent = ''; }, 5000);
 }
 
-function save(change, message) {
+// Tägliches Lernziel
+
+const dailyGoal = 3;
+
+function dailyPanel() {
+
+  const { xp, days } = profile().progress;
+
+  const count = days[today()]?.actions.length ?? 0;
+
+  return panel(`
+
+    <div class="row between">
+
+      <h2>Dein Tagesziel</h2>
+
+      ${pill(xp + ' XP insgesamt')}
+
+    </div>
+
+    <progress
+      aria-label="Tagesziel"
+      max="${dailyGoal}"
+      value="${Math.min(count, dailyGoal)}">
+    </progress>
+
+    <strong>
+      ${count >= dailyGoal
+        ? 'Ziel erreicht! 30 Bonus-XP erhalten.'
+        : count + ' von ' + dailyGoal + ' Lernaktivitäten'}
+    </strong>
+
+    <p>
+      Jede erledigte Aufgabe und jedes abgeschlossene
+      Quiz bringen 10 XP. Jede Aufgabe zählt einmal am Tag.
+    </p>
+
+    <div class="row">
+
+      ${go('Aufgaben öffnen', 'planner')}
+
+      ${go('Quiz starten', 'quiz')}
+
+    </div>
+
+  `);
+}
+
+// Speichersystem
+
+function save(change, message, activity = null) {
   const draft = JSON.parse(JSON.stringify(state));
   change(draft, profile(draft));
     // =========================================
