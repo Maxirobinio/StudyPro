@@ -377,34 +377,114 @@ function dashboard() {
   ].join('');
 
 
-  // Personalisierte Startseite
+   // =========================================
+  // STUDYPRO – MODERNE STARTSEITE
+  // =========================================
+
+
+  // Nächste offene Aufgabe ermitteln
+
+  const nextTask = isVisible('planner') && tasks
+
+    .filter(task => !task.done)
+
+    .sort((a, b) =>
+
+      (a.date || '9999').localeCompare(
+        b.date || '9999'
+      )
+
+    )[0];
+
 
   return `
 
-    <section class="hero">
+    <div class="home-top">
 
-      <h2>
-
-        ${profile().name === 'Gast'
-
-          ? 'Willkommen bei StudyPro'
-
-          : 'Hallo, ' + escape(profile().name)}
-
-      </h2>
-
-      <p>
-        Organisiere deinen Lernstoff und behalte
-        deine Aufgaben im Blick.
-      </p>
-
-      ${go('Lernaufgabe planen', 'planner')}
-
-    </section>
+      <section class="hero">
 
 
-    ${dailyPanel()}
+        <small>
 
+          ${new Date().toLocaleDateString(
+            'de-DE',
+            {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long'
+            }
+          )}
+
+        </small>
+
+
+        <h2>
+
+          ${profile().name === 'Gast'
+
+            ? 'Willkommen bei StudyPro'
+
+            : 'Hallo, ' + escape(profile().name)}
+
+        </h2>
+
+
+        ${nextTask ? `
+
+          <p>
+
+            <strong>
+              ${escape(nextTask.title)}
+            </strong>
+
+            <br>
+
+            ${escape(nextTask.subject)}
+
+            ·
+
+            ${escape(dateLabel(nextTask.date))}
+
+            ${nextTask.date &&
+              nextTask.date < today()
+
+              ? ' · Überfällig'
+
+              : ''}
+
+          </p>
+
+        ` : `
+
+          <p>
+            Was möchtest du heute lernen?
+          </p>
+
+        `}
+
+
+        <div class="row">
+
+          ${go(
+            nextTask
+              ? 'Zum Lernplaner'
+              : 'Aufgabe planen',
+            'planner'
+          )}
+
+          ${go(
+            'Fachziele',
+            'goals'
+          )}
+
+        </div>
+
+      </section>
+
+
+      ${dailyPanel()}
+
+    </div>
 
     ${tiles.length ? `
 
@@ -2049,3 +2129,115 @@ registerPage(
   'Fachziele',
   goalsScreen
 );
+// =========================================
+// STUDYPRO – RESPONSIVE NAVIGATION
+// =========================================
+
+(() => {
+
+  const nav = $('nav');
+
+  const compact = matchMedia(
+    '(max-width: 1100px)'
+  );
+
+
+  // Menübutton erstellen
+
+  const toggle = document.createElement('button');
+
+  toggle.type = 'button';
+
+  toggle.className =
+    'button secondary menu-toggle';
+
+  toggle.setAttribute(
+    'aria-controls',
+    'nav'
+  );
+
+  document.querySelector('.brand').append(toggle);
+
+
+  // Menü öffnen und schließen
+
+  function menu(open) {
+
+    nav.hidden = compact.matches && !open;
+
+    toggle.hidden = !compact.matches;
+
+    toggle.textContent = nav.hidden
+      ? 'Menü'
+      : 'Schließen';
+
+    toggle.setAttribute(
+      'aria-expanded',
+      String(!nav.hidden)
+    );
+
+  }
+
+
+  // Menübutton bedienen
+
+  toggle.addEventListener('click', () => {
+
+    menu(nav.hidden);
+
+  });
+
+
+  // Nach Auswahl automatisch schließen
+
+  nav.addEventListener('click', event => {
+
+    if (event.target.closest('button')) {
+
+      menu(false);
+
+    }
+
+  });
+
+
+  // Mit Escape schließen
+
+  document.addEventListener('keydown', event => {
+
+    if (
+      event.key === 'Escape' &&
+      compact.matches &&
+      !nav.hidden
+    ) {
+
+      menu(false);
+
+      toggle.focus();
+
+    }
+
+  });
+
+
+  // Bei Seitenwechsel aktualisieren
+
+  window.addEventListener(
+    'hashchange',
+    () => menu(false)
+  );
+
+
+  // Bildschirmgröße und Drehung erkennen
+
+  compact.addEventListener(
+    'change',
+    () => menu(false)
+  );
+
+
+  // Navigation initialisieren
+
+  menu(false);
+
+})();
