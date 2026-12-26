@@ -120,7 +120,25 @@ function normalize(value) {
   }
   return clean;
 }
+function prepareProfile(item) {
+  return {
+    ...item,
 
+    name: text(item.name, 50),
+
+    data: normalize(item.data),
+
+    settings: item.settings ?? {},
+
+    avatar: item.avatar ?? null,
+
+    progress: item.progress ?? {
+      xp: 0,
+      days: {},
+      subjects: {}
+    }
+  };
+}
 function load() {
   const saved = read(storageKey);
   const profiles = Array.isArray(saved?.profiles)
