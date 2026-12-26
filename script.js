@@ -57,7 +57,92 @@ function read(key) {
     return null;
   }
 }
+// =========================================
+// STUDYPRO – SPRACHBIBLIOTHEK
+// =========================================
 
+const cardLanguages = {
+
+  'de-DE': [
+
+    'Deutsch',
+
+    'äöüßÄÖÜẞ'
+
+  ],
+
+  'en-GB': [
+
+    'Englisch',
+
+    '’–'
+
+  ],
+
+  'fr-FR': [
+
+    'Französisch',
+
+    'àâæçéèêëîïôœùûüÿÉÇ'
+
+  ],
+
+  'es-ES': [
+
+    'Spanisch',
+
+    'áéíóúüñÑ¿¡'
+
+  ],
+
+  'it-IT': [
+
+    'Italienisch',
+
+    'àèéìòù'
+
+  ],
+
+  'pt-PT': [
+
+    'Portugiesisch',
+
+    'áàâãçéêíóôõú'
+
+  ],
+
+  'tr-TR': [
+
+    'Türkisch',
+
+    'çğıöşüÇĞİÖŞÜ'
+
+  ],
+
+  'pl-PL': [
+
+    'Polnisch',
+
+    'ąćęłńóśźż'
+
+  ]
+
+};
+
+
+// Sprache überprüfen
+
+function cardLanguage(code) {
+
+  return typeof code === 'string' &&
+
+    Object.hasOwn(cardLanguages, code)
+
+      ? code
+
+      : 'de-DE';
+
+}
 function cleanEntry(type, value) {
   if (!value || typeof value !== 'object') return null;
 
@@ -87,7 +172,13 @@ function cleanEntry(type, value) {
             subject,
 
             deck,
+            frontLang: cardLanguage(
+              value.frontLang
+            ),
 
+            backLang: cardLanguage(
+              value.backLang
+            ),
             front,
 
             back
@@ -685,8 +776,61 @@ function cardStage() {
 
   return `
     <button class="flash" type="button" data-action="flip">
-      <small>${flipped ? 'Antwort' : 'Frage'} · ${cardIndex + 1} von ${cards.length}</small>${escape(flipped ? card.back : card.front)}
+          <small>
+
+        ${flipped ? 'Antwort' : 'Frage'}
+
+        ·
+
+        ${cardIndex + 1} von ${cards.length}
+
+      </small>
+
+
+      <span
+
+        dir="auto"
+
+        lang="${cardLanguage(
+
+          flipped
+
+            ? card.backLang
+
+            : card.frontLang
+
+        )}"
+
+      >
+
+        ${escape(
+
+          flipped
+
+            ? card.back
+
+            : card.front
+
+        )}
+
+      </span>
+
     </button>
+
+
+    <div class="row">
+
+      ${action(
+        'Vorlesen',
+        'read-card'
+      )}
+
+      ${action(
+        'Stopp',
+        'stop-card'
+      )}
+
+    </div>
     <div class="row">
       ${button('Zurück', `data-action="previous-card" ${disabled}`)}
       ${action('Umdrehen', 'flip')}
@@ -1084,27 +1228,23 @@ function cardsScreen() {
 
           ` +
 
-          area(
+                  languageField(
 
-            'Frage',
+            card,
 
             'front',
 
-            card.front,
-
-            'required maxlength="1000"'
+            'Frage'
 
           ) +
 
-          area(
+          languageField(
 
-            'Antwort',
+            card,
 
             'back',
 
-            card.back,
-
-            'required maxlength="1000"'
+            'Antwort'
 
           ),
 
@@ -3097,3 +3237,316 @@ $('view').addEventListener('click', event => {
   }
 
 });
+// =========================================
+// STUDYPRO – SPRACHSYSTEM
+// =========================================
+
+
+// Sonderzeichen erstellen
+
+function specialKeys(side, code) {
+
+  return Array.from(
+
+    cardLanguages[code][1],
+
+    char => button(
+
+      char,
+
+      `data-side="${side}"
+       data-letter="${escape(char)}"`
+
+    )
+
+  ).join('');
+
+}
+
+
+// =========================================
+// SPRACHAUSWAHL UND EINGABEFELDER
+// =========================================
+
+function languageField(card, side, label) {
+
+  const name = side + 'Lang';
+
+  const code = cardLanguage(card[name]);
+
+  return `
+
+    <label>
+
+      Sprache der ${label}
+
+      <select
+        name="${name}"
+        data-language="${side}"
+      >
+
+        ${Object.entries(cardLanguages)
+
+          .map(([key, info]) =>
+
+            option(
+              key,
+              info[0],
+              code
+            )
+
+          ).join('')}
+
+      </select>
+
+    </label>
+
+
+    ${area(
+
+      label,
+
+      side,
+
+      card[side],
+
+      `required
+       maxlength="1000"
+       lang="${code}"
+       dir="auto"`
+
+    )}
+
+
+    <div
+      class="row"
+      id="keys-${side}"
+    >
+
+      ${specialKeys(side, code)}
+
+    </div>
+
+  `;
+
+}
+
+
+// =========================================
+// SPRACHE AUTOMATISCH AKTUALISIEREN
+// =========================================
+
+$('view').addEventListener('change', event => {
+
+  const select = event.target;
+
+  const side = select.dataset.language;
+
+  if (!side) return;
+
+  const code = cardLanguage(select.value);
+
+  select.form.elements[side].lang = code;
+
+  $('keys-' + side).innerHTML =
+    specialKeys(side, code);
+
+});
+
+
+// =========================================
+// SONDERZEICHEN EINFÜGEN
+// =========================================
+
+$('view').addEventListener('click', event => {
+
+  const key = event.target.closest('button');
+
+  if (!key) return;
+
+  const {
+    side,
+    letter,
+    action
+  } = key.dataset;
+
+
+  if (letter) {
+
+    const field = key.form.elements[side];
+
+    if (
+
+      field.value.length -
+
+      (
+        field.selectionEnd -
+        field.selectionStart
+      )
+
+      + letter.length > field.maxLength
+
+    ) {
+
+      return;
+
+    }
+
+
+    field.focus({
+
+      preventScroll: true
+
+    });
+
+
+    field.setRangeText(
+
+      letter,
+
+      field.selectionStart,
+
+      field.selectionEnd,
+
+      'end'
+
+    );
+
+
+    field.dispatchEvent(
+
+      new Event('input', {
+
+        bubbles: true
+
+      })
+
+    );
+
+  }
+
+
+  // =========================================
+  // SPRACHAUSGABE STOPPEN
+  // =========================================
+
+  if ([
+
+    'flip',
+
+    'previous-card',
+
+    'next-card',
+
+    'stop-card'
+
+  ].includes(action)) {
+
+    window.speechSynthesis?.cancel();
+
+  }
+
+
+  // =========================================
+  // KARTE VORLESEN
+  // =========================================
+
+  if (action !== 'read-card') return;
+
+  const speech = window.speechSynthesis;
+
+  if (
+
+    !speech ||
+
+    !window.SpeechSynthesisUtterance
+
+  ) {
+
+    return announce(
+      'Vorlesen ist in diesem Browser nicht verfügbar.'
+    );
+
+  }
+
+
+  const card = filteredCards()[cardIndex];
+
+  if (!card) return;
+
+
+  const face = flipped
+
+    ? 'back'
+
+    : 'front';
+
+
+  const voice =
+    new SpeechSynthesisUtterance(
+      card[face]
+    );
+
+
+  // Passende Sprache auswählen
+
+  voice.lang = cardLanguage(
+
+    card[face + 'Lang']
+
+  );
+
+
+  // Sprechgeschwindigkeit
+
+  voice.rate = 0.9;
+
+
+  // Fehlerbehandlung
+
+  voice.onerror = error => {
+
+    if (![
+
+      'canceled',
+
+      'interrupted'
+
+    ].includes(error.error)) {
+
+      announce(
+        'Vorlesen fehlgeschlagen. Prüfe die installierten Stimmen.'
+      );
+
+    }
+
+  };
+
+
+  speech.cancel();
+
+  speech.speak(voice);
+
+});
+
+
+// =========================================
+// VORLESEN BEI SEITENWECHSEL STOPPEN
+// =========================================
+
+window.addEventListener(
+
+  'hashchange',
+
+  () => window.speechSynthesis?.cancel()
+
+);
+
+
+window.addEventListener(
+
+  'studypro-account-changed',
+
+  () => window.speechSynthesis?.cancel()
+
+);
