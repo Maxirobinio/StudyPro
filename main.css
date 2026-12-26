@@ -1393,3 +1393,376 @@ html:is(
   }
 
 }
+/* =========================================
+   STUDYPRO – KARTENBIBLIOTHEK
+   ========================================= */
+
+
+/* Suchfeld */
+
+#card-query {
+
+  width: 100%;
+
+  min-height: 48px;
+
+  padding: 12px 16px;
+
+  border-radius: var(--corner, 14px);
+
+  background: var(--surface);
+
+  border: 1px solid var(--line);
+
+  color: var(--text);
+
+}
+
+
+#card-query:focus {
+
+  border-color: var(--purple);
+
+  box-shadow: 0 0 0 4px var(--pale);
+
+}
+
+
+/* =========================================
+   FACHAUSWAHL
+   ========================================= */
+
+#card-filter {
+
+  width: 100%;
+
+  min-height: 48px;
+
+  padding: 12px 16px;
+
+  border-radius: var(--corner, 14px);
+
+  background: var(--surface);
+
+  cursor: pointer;
+
+}
+
+
+/* =========================================
+   KARTENSETS
+   ========================================= */
+
+#deck-list {
+
+  display: flex;
+
+  flex-wrap: wrap;
+
+  gap: 10px;
+
+  padding-top: 12px;
+
+  margin-top: 4px;
+
+  border-top: 1px solid var(--line);
+
+}
+
+
+#deck-list .button {
+
+  min-height: 44px;
+
+  max-width: 100%;
+
+  padding: 10px 16px;
+
+  border-radius: var(--corner, 16px);
+
+  font-size: .92rem;
+
+  font-weight: 650;
+
+  overflow-wrap: anywhere;
+
+}
+
+
+#deck-list .button[aria-pressed="true"] {
+
+  background: var(--purple);
+
+  color: #ffffff;
+
+  border-color: var(--purple);
+
+  box-shadow: 0 4px 12px rgb(34 27 70 / 14%);
+
+}
+
+
+/* =========================================
+   LERNBEREICH
+   ========================================= */
+
+#card-stage {
+
+  min-width: 0;
+
+  gap: 16px;
+
+}
+
+
+#card-stage .flash {
+
+  width: 100%;
+
+  min-height: 250px;
+
+  padding: clamp(20px, 4vw, 36px);
+
+  line-height: 1.5;
+
+  overflow-wrap: anywhere;
+
+}
+
+
+#card-stage .row {
+
+  justify-content: center;
+
+  gap: 10px;
+
+}
+
+
+#card-stage .row .button {
+
+  min-height: 46px;
+
+  flex: 1 1 90px;
+
+}
+
+
+/* =========================================
+   KARTENÜBERSICHT
+   ========================================= */
+
+#library-list {
+
+  gap: 14px;
+
+  margin-top: 12px;
+
+}
+
+
+#library-list > h2 {
+
+  font-size: 1.4rem;
+
+  letter-spacing: -.03em;
+
+}
+
+
+#library-list .item {
+
+  padding: clamp(16px, 2vw, 22px);
+
+  background: var(--surface);
+
+  border: 1px solid var(--line);
+
+  border-radius: var(--corner, 18px);
+
+  box-shadow: var(--shadow);
+
+}
+
+
+#library-list .item > div:first-child {
+
+  min-width: 0;
+
+  flex: 1 1 250px;
+
+  overflow-wrap: anywhere;
+
+}
+
+
+#library-list .pill {
+
+  margin-right: 5px;
+
+  margin-bottom: 8px;
+
+}
+
+
+#library-list h3 {
+
+  margin-top: 4px;
+
+  margin-bottom: 10px;
+
+  font-size: 1.08rem;
+
+  line-height: 1.5;
+
+}
+
+
+/* =========================================
+   ANTWORTEN EIN- UND AUSBLENDEN
+   ========================================= */
+
+#library-list details {
+
+  margin-top: 10px;
+
+}
+
+
+#library-list summary {
+
+  color: var(--purple);
+
+  font-weight: 650;
+
+  cursor: pointer;
+
+  padding: 8px 0;
+
+}
+
+
+#library-list details[open] .pre {
+
+  padding: 15px;
+
+  margin-top: 8px;
+
+  border-radius: var(--corner, 12px);
+
+  background: var(--pale);
+
+  color: var(--text);
+
+  line-height: 1.6;
+
+  overflow-wrap: anywhere;
+
+}
+
+
+/* =========================================
+   ANIMATIONEN
+   ========================================= */
+
+@media (prefers-reduced-motion: no-preference) {
+
+  #library-list .item,
+  #deck-list .button {
+
+    transition:
+
+      transform 180ms ease,
+
+      border-color 180ms ease,
+
+      box-shadow 180ms ease,
+
+      background-color 180ms ease;
+
+  }
+
+  #library-list details[open] .pre {
+
+    animation: study-enter 180ms ease-out;
+
+  }
+
+}
+
+
+@media (hover: hover) and (pointer: fine) {
+
+  #library-list .item:hover {
+
+    border-color: var(--purple);
+
+    box-shadow: 0 8px 24px rgb(34 27 70 / 10%);
+
+  }
+
+  #deck-list .button:hover {
+
+    transform: translateY(-2px);
+
+  }
+
+}
+
+
+/* =========================================
+   HANDY UND IPAD
+   ========================================= */
+
+@media (max-width: 699px) {
+
+  #deck-list {
+
+    gap: 8px;
+
+  }
+
+  #deck-list .button {
+
+    padding: 10px 13px;
+
+    font-size: .88rem;
+
+    min-height: 44px;
+
+  }
+
+  #card-stage .flash {
+
+    min-height: 210px;
+
+    padding: 20px;
+
+  }
+
+  #card-stage .row {
+
+    gap: 7px;
+
+  }
+
+  #library-list .item {
+
+    padding: 16px;
+
+  }
+
+  #library-list .item > div {
+
+    width: 100%;
+
+  }
+
+  #card-query,
+  #card-filter {
+
+    font-size: 16px;
+
+  }
+
+}
