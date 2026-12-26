@@ -422,7 +422,8 @@ const pill = label => `<span class="pill">${escape(label)}</span>`;
 const submit = label => `<button class="button" type="submit">${escape(label)}</button>`;
 
 function input(label, name, value = '', attributes = '') {
-  return `<label>${label}<input name="${name}" value="${escape(value)}" ${attributes}></label>`;
+  const catalog = name === 'subject' ? 'list="subject-hints"' : '';
+  return `<label>${label}<input name="${name}" value="${escape(value)}" ${attributes} ${catalog}></label>`;
 }
 
 function area(label, name, value = '', attributes = '') {
@@ -1458,8 +1459,8 @@ function chatContent() {
     <div class="bubble ${item.user ? 'user' : ''}">
       <p class="pre">${escape(item.text)}</p>
       ${item.card ? `<details><summary>Lösung anzeigen</summary><p>${escape(item.card.back)}</p></details>
-        ${button(item.saved ? 'Karte gespeichert' : 'Als Karteikarte speichern',
-          `data-action="save-chat-card" data-index="${index}" ${item.saved ? 'disabled' : ''}`, 'secondary')}` : ''}
+        ${isVisible('cards') ? button(item.saved ? 'Karte gespeichert' : 'Als Karteikarte speichern',
+          `data-action="save-chat-card" data-index="${index}" ${item.saved ? 'disabled' : ''}`, 'secondary') : ''}` : ''}
     </div>
   `).join('');
 }
@@ -1623,7 +1624,9 @@ async function importFile(file) {
 
 function profilesScreen() {
   return `<div class="columns">
-    ${panel(`<h2>Lokale Profile</h2><p class="muted">Jedes Profil hat eigene Daten in diesem Browser.</p>
+    ${panel(`<h2>Meine Profile</h2>
+      <div>${go('Allgemeine Einstellungen', 'settings')}</div>
+      <p class="muted">Design, Lernbereiche und Maskottchen für das aktive Profil.</p>
       ${state.profiles.map(item => `<article class="item row between">
               <div class="row">
 
@@ -1752,29 +1755,31 @@ function render() {
   }
 
 
-  // Navigation aktualisieren
-
-  for (
-    const link of $('nav').querySelectorAll('button')
-  ) {
-
-    link.hidden = !isVisible(
-      link.dataset.page
-    );
-
-  }
+  updateNavigation();
   $('page-title').textContent = pages[page];
  showProfileLabel();
   for (const item of $('nav').querySelectorAll('button')) {
     if (item.dataset.page === page) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   }
-  $('view').innerHTML = screens[page]();
+  const content = screens[page]();
+  const hints = content.includes('list="subject-hints"')
+    ? `<datalist id="subject-hints">${subjectCatalog().map(item => option(item.name, item.name)).join('')}</datalist>` : '';
+  $('view').innerHTML = content + hints;
   if ($('chat')) $('chat').scrollTop = $('chat').scrollHeight;
 }
 
 function route() {
-  const hash = location.hash.slice(1);
+  let hash = location.hash.slice(1);
+  if (['design', 'options'].includes(hash) ||
+      (hash === 'settings' && history.state?.section !== 'settings')) {
+    hash = 'profiles';
+    history.replaceState(null, '', '#profiles');
+  }
+  if (hash === 'goals' && history.state?.section !== 'goals') {
+    hash = 'home';
+    history.replaceState(null, '', '#home');
+  }
   const next =
   Object.hasOwn(pages, hash) &&
   typeof screens[hash] === 'function'
@@ -1822,6 +1827,13 @@ function route() {
 }
 
 function navigate(target) {
+  if (target === 'goals' || target === 'settings') {
+    const parent = target === 'goals' ? 'home' : 'profiles';
+    if (page !== parent) return;
+    history.pushState({ section: target }, '', '#' + target);
+    route();
+    return;
+  }
   if (location.hash === '#' + target) route();
   else location.hash = target;
 }
@@ -2017,32 +2029,14 @@ $('view').addEventListener('submit', event => {
   const fields = new FormData(form);
 
   switch (form.id) {
-          case 'visibility-form': {
-
-      const shown = fields.getAll('visible');
-
-      const hidden =
-        event.submitter?.value === 'all'
-
-          ? []
-
-          : optionalPages().filter(
-              key => !shown.includes(key)
-            );
-
+    case 'mascot-form':
       if (save((draft, active) => {
-
-        active.settings.hiddenPages = hidden;
-
-      }, 'Auswahl gespeichert.')) {
-
-        render();
-
+        active.settings.mascotName = text(fields.get('nickname'), 24) || 'Pico';
+        active.settings.hideMascot = !fields.has('showOwl');
+      }, 'Maskottchen gespeichert.')) {
+        form.elements.nickname.value = mascotName();
       }
-
       break;
-
-    }
     case 'entry-form':
       saveEntry(form.dataset.type, Object.fromEntries(fields));
       break;
@@ -2082,7 +2076,7 @@ function buildNavigation() {
   navigation.replaceChildren();
 
   for (const [key, label] of Object.entries(pages)) {
-    if (typeof screens[key] !== 'function') {
+    if (['settings','goals'].includes(key) || typeof screens[key] !== 'function') {
       continue;
     }
 
@@ -2231,7 +2225,7 @@ function designScreen() {
     </div>
 
 
-    <div class="hero">
+    <div class="hero design-preview">
 
       <h2>Vorschau</h2>
 
@@ -2287,154 +2281,109 @@ $('view').addEventListener('change', event => {
 });
 
 
-// =========================================
-// DESIGNSEITE REGISTRIEREN
-// =========================================
-
-window.addEventListener('hashchange', route);
-
-registerPage(
-  'design',
-  'Design',
-  designScreen
-);
-// =========================================
-// STUDYPRO – OPTIONENMENÜ
-// =========================================
-
-// Einstellbare Lernbereiche ermitteln
-
 function optionalPages() {
-
-  return Object.keys(pages).filter(key =>
-
-    ![
-      'home',
-      'profiles',
-      'options'
-    ].includes(key)
-
-  );
-
+  return ['assistant', 'notes', 'cards', 'quiz', 'planner', 'grades', 'share'];
 }
-
-
-// Sichtbarkeit überprüfen
 
 function isVisible(key) {
-
   const hidden = profile().settings.hiddenPages;
-
-  return !optionalPages().includes(key) ||
-    !Array.isArray(hidden) ||
-    !hidden.includes(key);
-
+  return !optionalPages().includes(key) || !Array.isArray(hidden) || !hidden.includes(key);
 }
 
-
-// Optionenmenü erstellen
-
-function optionsScreen() {
-
-  return panel(`
-
-    <h2>Meine Lernbereiche</h2>
-
-    <p>
-      Wähle, was du sehen möchtest.
-      Deine Daten bleiben erhalten.
-    </p>
-
-    <form id="visibility-form">
-
-      ${optionalPages().map(key => `
-
-        <label class="item check">
-
-          <input
-            type="checkbox"
-            name="visible"
-            value="${key}"
-            ${isVisible(key) ? 'checked' : ''}
-          >
-
-          ${escape(pages[key])}
-
-        </label>
-
-      `).join('')}
-
-      <div class="row">
-
-        ${submit('Auswahl speichern')}
-
-        <button
-          class="button secondary"
-          type="submit"
-          value="all"
-        >
-          Alle einblenden
-        </button>
-
-      </div>
-
-    </form>
-    <h2>Mein Maskottchen</h2>
-
-    <form id="mascot-form">
-
-
-      ${owl(true)}
-
-
-      ${input(
-
-        'Name',
-
-        'nickname',
-
-        mascotName(),
-
-        'maxlength="24"'
-
-      )}
-
-
-      <label class="check">
-
-        <input
-
-          type="checkbox"
-
-          name="showOwl"
-
-          ${profile().settings.hideMascot
-            ? ''
-            : 'checked'}
-
-        >
-
-        Auf der Übersicht anzeigen
-
-      </label>
-
-
-      ${submit('Maskottchen speichern')}
-
-
-    </form>
-  `);
-
+function updateNavigation() {
+  for (const link of $('nav').querySelectorAll('button')) {
+    link.hidden = !isVisible(link.dataset.page);
+  }
 }
 
+function settingsScreen() {
+  return `<div class="stack settings-page">
+    <div class="row between">
+      ${go('Zurück zum Profil', 'profiles')}
+      ${pill('Profil · ' + profile().name)}
+    </div>
+    <div class="columns">
+      ${panel(`<h2>Meine Lernbereiche</h2>
+        <p class="muted">Deine Auswahl gilt sofort für Menü und Übersicht. Ausblenden behält deine Daten.</p>
+        <div id="visibility-options" class="stack">
+          ${optionalPages().map(key => `
+            <label class="choice-row">
+              <span>${escape(pages[key])}</span>
+              <input type="checkbox" data-section="${key}" ${isVisible(key) ? 'checked' : ''}>
+            </label>`).join('')}
+        </div>
+        <button type="button" class="button secondary" id="show-sections">Alle einblenden</button>
+        <small role="status" id="section-status"></small>`)}
+      ${designScreen()}
+    </div>
+    ${panel(`<h2>Mein Maskottchen</h2>
+      <form id="mascot-form">
+        ${owl(true)}
+        ${input('Name', 'nickname', mascotName(), 'maxlength="24"')}
+        <label class="check"><input type="checkbox" name="showOwl"
+          ${profile().settings.hideMascot ? '' : 'checked'}>Auf der Übersicht anzeigen</label>
+        ${submit('Maskottchen speichern')}
+      </form>`)}
+  </div>`;
+}
 
-// Optionen zur Navigation hinzufügen
+function setSections(hidden) {
+  const saved = save((draft, active) => {
+    active.settings.hiddenPages = hidden;
+  });
+  for (const box of $('visibility-options').querySelectorAll('input')) {
+    box.checked = isVisible(box.dataset.section);
+  }
+  updateNavigation();
+  $('section-status').textContent = saved
+    ? 'Gespeichert · ' + (optionalPages().length - hidden.length) + ' von ' + optionalPages().length + ' sichtbar'
+    : 'Speichern fehlgeschlagen. Die bisherige Auswahl bleibt bestehen.';
+}
 
-registerPage(
-  'options',
-  'Optionen',
-  optionsScreen
-);
+$('view').addEventListener('change', event => {
+  const key = event.target.dataset.section;
+  if (!optionalPages().includes(key)) return;
+  setSections(optionalPages().filter(k => k === key ? !event.target.checked : !isVisible(k)));
+});
+
+$('view').addEventListener('click', event => {
+  if (event.target.id === 'show-sections') setSections([]);
+});
+
+function owl(happy) {
+  return `<svg class="owl" viewBox="0 0 120 112" aria-hidden="true">
+    <ellipse cx="60" cy="103" rx="43" ry="5" fill="#19203a" opacity=".12"/>
+    <path fill="currentColor" d="M22 44Q14 24 20 9L42 20Q60 14 78 20L100 9Q106 24 98 44C115 110 5 110 22 44Z"/>
+    <path fill="#fff6e2" d="M60 38C15 0 10 84 60 88C110 84 105 0 60 38Z"/>
+    <g fill="#20213e">
+      ${happy ? `<path d="M35 50q7-12 14 0M71 50q7-12 14 0" fill="none" stroke="#20213e" stroke-width="5" stroke-linecap="round"/>`
+      : `<circle cx="42" cy="47" r="9"/><circle cx="78" cy="47" r="9"/>
+         <circle cx="45" cy="44" r="3" fill="white"/><circle cx="81" cy="44" r="3" fill="white"/>`}
+    </g>
+    <path fill="#ed901d" d="M53 55Q60 50 67 55L60 64Z"/>
+    <path fill="#ffb5a8" d="M29 60h12v4H29zM79 60h12v4H79z"/>
+    <path fill="#fff" stroke="#242544" stroke-width="3" stroke-linejoin="round"
+      d="M60 78Q41 67 17 70L23 96Q43 93 60 102Q77 93 97 96L103 70Q79 67 60 78V102"/>
+    <path fill="currentColor" d="M20 65Q1 73 17 89Q34 89 20 65M100 65Q119 73 103 89Q86 89 100 65"/>
+    <path fill="#ffc34c" d="M60 1L63 9L72 12L63 15L60 23L57 15L48 12L57 9Z"/>
+  </svg>`;
+}
+
+function mascotName() {
+  return text(profile().settings.mascotName, 24) || 'Pico';
+}
+
+function mascotPanel(count) {
+  if (profile().settings.hideMascot) return '';
+  const left = dailyGoal - count;
+  const message = left <= 0 ? 'Geschafft! Zeit für eine kleine Pause.'
+    : count === 0 ? 'Womit möchtest du heute starten?'
+    : left === 1 ? 'Nur noch eine Aktivität bis zum Tagesziel!'
+    : 'Gut gemacht! Noch ' + left + ' Aktivitäten bis zum Ziel.';
+  return `<div class="buddy">${owl(left <= 0)}
+    <div><strong>${escape(mascotName())}</strong><br>${message}</div>
+  </div>`;
+}
 window.addEventListener('studypro-account-changed', event => {
   const accountId = event.detail?.uid;
 
@@ -2622,156 +2571,131 @@ function addSubjectXP(active, activity) {
 // FACHZIELE – BENUTZEROBERFLÄCHE
 // =========================================
 
-function goalsScreen() {
+// Ergänzbarer Fächerkatalog. Die erste Angabe jeder Zeile ist die Kategorie.
+const subjectGroups = [
+  'Grundschule und fächerübergreifender Unterricht|Sachunterricht|Heimat- und Sachunterricht|Heimat- und Sachkunde|Heimat- und Weltkunde|Sachkunde|Anfangsunterricht|Grundlegender Unterricht|Gesamtunterricht|Deutsch als Zweitsprache|Deutsch als Fremdsprache|Sprachförderung|Lesen|Schreiben|Schriftspracherwerb|Rechnen|Förderunterricht|Lernen lernen|Methodentraining|Klassenrat|Projektunterricht|Projektarbeit|Seminarfach|Wissenschaftspropädeutisches Seminar|Projekt-Seminar zur beruflichen Orientierung|Studium und Beruf|Berufsorientierung|Berufliche Orientierung|Berufswahlvorbereitung|Praktikum|Soziales Lernen|Lebenspraxis|Lebenspraktischer Unterricht|Mobilität|Kommunikation|Unterstützte Kommunikation|Wahrnehmung und Bewegung',
+  'Sprachen und Literatur|Deutsch|Englisch|Französisch|Spanisch|Latein|Griechisch|Altgriechisch|Neugriechisch|Italienisch|Russisch|Türkisch|Polnisch|Portugiesisch|Chinesisch|Japanisch|Arabisch|Hebräisch|Niederländisch|Dänisch|Schwedisch|Tschechisch|Ukrainisch|Ungarisch|Rumänisch|Bulgarisch|Kroatisch|Serbisch|Bosnisch|Albanisch|Persisch|Kurdisch|Koreanisch|Vietnamesisch|Farsi|Tamil|Mazedonisch|Slowenisch|Slowakisch|Finnisch|Norwegisch|Griechisch (modern)|Sorbisch|Wendisch|Sorbisch/Wendisch|Obersorbisch|Niedersorbisch|Friesisch|Niederdeutsch|Plattdeutsch|Deutsche Gebärdensprache|Herkunftssprachlicher Unterricht|Muttersprache|Literatur|Literatur und Theater|Rhetorik|Fremdsprachliche Kommunikation|Wirtschaftsenglisch|Berufsbezogenes Englisch',
+  'Mathematik und Naturwissenschaften|Mathematik|Angewandte Mathematik|Statistik|Geometrie|Biologie|Chemie|Physik|Astronomie|Naturwissenschaften|Naturwissenschaft|Natur und Technik|Naturwissenschaft und Technik|Biologie, Naturphänomene und Technik|Natur und Umwelt|Naturwissenschaftliches Arbeiten|Naturwissenschaftliche Grundlagen|Naturwissenschaften und Technik|Mensch, Natur und Technik|Mensch und Natur|Physik/Chemie/Biologie|Biologie/Chemie|Physik/Chemie|Biotechnologie|Biochemie|Umweltwissenschaften|Umwelttechnik|Geologie|Ökologie|Ernährungslehre|Ernährungswissenschaft|Gesundheitslehre|Gesundheitswissenschaften|MINT',
+  'Gesellschaft, Geschichte und Politik|Geschichte|Erdkunde|Geografie|Geographie|Gesellschaftslehre|Gesellschaftswissenschaften|Gesellschaftskunde|Gemeinschaftskunde|Gemeinschaftskunde/Rechtserziehung/Wirtschaft|Geschichte mit Gemeinschaftskunde|Geschichte/Politik/Geographie|Geschichte/Politik|Weltkunde|Welt-Umweltkunde|Politik|Politik und Gesellschaft|Politik und Wirtschaft|Politik-Wirtschaft|Wirtschaft-Politik|Wirtschaft und Politik|Politische Bildung|Politikwissenschaft|Sozialkunde|Sozialwissenschaften|Sozialwissenschaften/Wirtschaft|Sozialwesen|Soziologie|Psychologie|Pädagogik|Erziehungswissenschaft|Erziehungswissenschaften|Pädagogik und Psychologie|Recht|Rechtskunde|Rechtslehre|Rechtserziehung|Europakunde|Internationale Politik|Globales Lernen|Geowissenschaften|Wirtschaftsgeographie|Wirtschaftsgeografie',
+  'Ethik und Religion|Ethik|Philosophie|Praktische Philosophie|Werte und Normen|Lebensgestaltung-Ethik-Religionskunde|Lebenskunde|Humanistische Lebenskunde|Religion|Religionslehre|Evangelische Religion|Evangelische Religionslehre|Katholische Religion|Katholische Religionslehre|Christliche Religion|Orthodoxe Religionslehre|Jüdische Religionslehre|Jüdische Religion|Islamische Religion|Islamische Religionslehre|Islamischer Unterricht|Islamkunde|Alevitische Religionslehre|Buddhistische Religion|Religionskunde|Religionsunterricht für alle',
+  'Kunst, Musik und Sport|Kunst|Bildende Kunst|Kunsterziehung|Kunst und Gestaltung|Kunstgeschichte|Gestalten|Gestaltung|Gestaltung und Medien|Gestaltungstechnik|Gestaltungs- und Medientechnik|Musik|Musikerziehung|Musiktheorie|Chor|Orchester|Instrumentalunterricht|Musikpraxis|Theater|Darstellendes Spiel|Darstellen und Gestalten|Film|Fotografie|Tanz|Sport|Bewegung, Spiel und Sport|Sporttheorie|Sportpraxis|Sportwissenschaft|Sport und Gesundheit|Schwimmen|Bewegungserziehung',
+  'Informatik, Medien und Technik|Informatik|Angewandte Informatik|Informationstechnologie|Informationstechnik|Informationstechnische Grundbildung|Informationsverarbeitung|Information und Kommunikation|Digitale Bildung|Medienbildung|Medienkunde|Medienkompetenz|Medien und Informatik|Informatik und Medienbildung|Informatik, Mathematik, Physik|Informatik, Algorithmik und künstliche Intelligenz|Programmieren|Robotik|Datenverarbeitung|Wirtschaftsinformatik|Technische Informatik|Softwareentwicklung|Netzwerktechnik|Systemtechnik|Technik|Technik und Computer|Technik und Naturwissenschaft|Technisches Zeichnen|Technisches Werken|Werken|Werken und Gestalten|Werken und Textiles Gestalten|Werken und Technik|Technisches Gestalten|CAD|Konstruktion|Digitaltechnik|Elektrotechnik|Elektronik|Elektro- und Informationstechnik|Mechatronik|Maschinenbau|Maschinenbautechnik|Metalltechnik|Bautechnik|Holztechnik|Fahrzeugtechnik|Fertigungstechnik|Automatisierungstechnik|Verfahrenstechnik|Technische Mechanik|Werkstoffkunde|Energietechnik|Medientechnik|Drucktechnik|Prozesstechnik|Technologie|Technische Kommunikation|Technik und Management',
+  'Wirtschaft und Arbeitswelt|Wirtschaft|Wirtschaftslehre|Wirtschaft und Recht|Wirtschaft und Beruf|Wirtschaft und Verwaltung|Wirtschaft und Kommunikation|Wirtschaft und Gesellschaft|Wirtschaft und Arbeitswelt|Wirtschafts- und Sozialkunde|Wirtschafts- und Rechtslehre|Wirtschaftswissenschaften|Wirtschaft/Arbeit/Technik|Wirtschaft, Arbeit, Technik|Wirtschaft/Berufs- und Studienorientierung|Wirtschaft und Berufsorientierung|Arbeitslehre|Arbeit-Wirtschaft-Technik|Arbeit-Wirtschaft|Arbeit und Beruf|Berufs- und Studienorientierung|Verbraucherbildung|Betriebswirtschaftslehre|Betriebswirtschaft|Betriebswirtschaftslehre mit Rechnungswesen|Betriebswirtschaftslehre/Rechnungswesen|Betriebswirtschaftliche Steuerung und Kontrolle|Volkswirtschaftslehre|Volkswirtschaft|Rechnungswesen|Buchführung|Kosten- und Leistungsrechnung|Wirtschaftsmathematik|Wirtschaftsrecht|Steuerlehre|Bankbetriebslehre|Marketing|Management|Personalwirtschaft|Finanzwirtschaft|Internationale Wirtschaft|Büromanagement|Bürokommunikation|Organisation|Textverarbeitung|Tastschreiben|Logistik|Lagerlogistik|Geschäftsprozesse|Kaufmännische Steuerung und Kontrolle',
+  'Alltag, Gesundheit und berufliche Praxis|Hauswirtschaft|Hauswirtschaft und Ernährung|Ernährung und Soziales|Ernährung und Gesundheit|Ernährung und Hauswirtschaft|Alltagskultur, Ernährung, Soziales|Haushalt und Ernährung|Haushalt und Soziales|Alltagskompetenz|Textiles Gestalten|Textilgestaltung|Textillehre|Textiltechnik|Mode und Design|Handarbeit|Handwerk|Gesundheit|Gesundheit und Soziales|Gesundheit und Pflege|Pflege|Pflegewissenschaft|Pflegepraxis|Pflegelehre|Anatomie|Physiologie|Krankheitslehre|Hygiene|Medizin|Medizinische Fachkunde|Sozialpädagogik|Sozialpflege|Heilpädagogik|Erziehung und Soziales|Entwicklungspsychologie|Didaktik und Methodik|Pädagogik/Psychologie|Agrarwirtschaft|Agrartechnik|Agrarbiologie|Agrarwissenschaft|Landwirtschaft|Gartenbau|Pflanzenproduktion|Tierproduktion|Forstwirtschaft|Lebensmitteltechnik|Gastronomie|Hotellerie|Tourismus|Körperpflege|Farbtechnik und Raumgestaltung|Chemietechnik|Labortechnik|Biologietechnik|Pharmazie|Fachkunde|Fachtheorie|Fachpraxis|Berufstheorie|Berufspraxis|Fachrechnen|Fachzeichnen|Berufsbezogener Unterricht|Berufsübergreifender Unterricht|Werkstattunterricht|Laborunterricht|Lernfeld 1|Lernfeld 2|Lernfeld 3|Lernfeld 4|Lernfeld 5|Lernfeld 6|Lernfeld 7|Lernfeld 8|Lernfeld 9|Lernfeld 10|Lernfeld 11|Lernfeld 12|Lernfeld 13|Lernfeld 14|Lernfeld 15|Lernfeld 16',
+].map(line => line.split('|'));
 
-  const scores =
-    profile().progress.subjects ?? {};
-
-  const names = new Map();
-
-
-  // Vorhandene Schulfächer erkennen
-
-  for (const item of [
-
-    ...examples,
-    ...data().tasks,
-    ...data().quizzes
-
-  ]) {
-
-    names.set(
-      subjectKey(item.subject),
-      item.subject
-    );
-
+function subjectCatalog() {
+  const entries = new Map();
+  function add(name, group) {
+    name = text(name, 100);
+    if (!name) return;
+    const key = subjectKey(name);
+    if (!entries.has(key)) entries.set(key, { name, group });
   }
-
-
-  // Bereits gespeicherte Fächer laden
-
-  for (const entry of Object.values(scores)) {
-
-    names.set(
-      subjectKey(entry.name),
-      entry.name
-    );
-
+  for (const [group, ...names] of subjectGroups) {
+    for (const name of names) add(name, group);
   }
-
-
-  // Alphabetisch sortieren
-
-  const cards = [...names.values()]
-
-    .sort((a, b) => a.localeCompare(b, 'de'))
-
-    .map(name => {
-
-      const {
-        xp = 0,
-        goal
-      } = scores[subjectKey(name)] ?? {};
-
-
-      // Fachkarte erstellen
-
-      return panel(`
-
-        <div class="row between">
-
-          <h2>${escape(name)}</h2>
-
-          ${pill(xp + ' XP')}
-
-        </div>
-
-
-        ${goal ? `
-
-          <progress
-            aria-label="Fortschritt in ${escape(name)}"
-            max="${escape(goal)}"
-            value="${Math.min(xp, goal)}">
-          </progress>
-
-
-          <strong>
-
-            ${xp >= goal
-
-              ? 'Ziel erreicht!'
-
-              : 'Noch ' + (goal - xp) + ' XP'}
-
-          </strong>
-
-        ` : `
-
-          <p>
-            Noch kein Ziel festgelegt.
-          </p>
-
-        `}
-
-
-        <form data-goal="${escape(name)}">
-
-          ${input(
-            'Ziel in XP',
-            'goal',
-            goal ?? '',
-            'type="number" min="10" max="1000000" step="10" placeholder="z. B. 100"'
-          )}
-
-          ${submit('Ziel speichern')}
-
-        </form>
-
-      `);
-
-    }).join('');
-
-
-  // Gesamte Seite erstellen
-
-  return `
-
-    <div class="stack">
-
-      ${panel(`
-
-        <h2>Meine Fachziele</h2>
-
-        <p>
-          Aufgaben und Fachquiz bringen
-          jeweils 10 Fach-XP.
-        </p>
-
-        <p>
-          Tagesboni und gemischte Quiz zählen
-          nur für die Gesamt-XP.
-        </p>
-
-        <p class="muted">
-          Zum Entfernen eines Ziels das
-          Eingabefeld leeren und speichern.
-        </p>
-
-      `)}
-
-
-      <div class="columns">
-
-        ${cards}
-
-      </div>
-
-    </div>
-
-  `;
-
+  for (const type of ['notes','cards','tasks','quizzes','grades']) {
+    for (const item of data()[type]) add(item.subject, 'Eigene Fächer');
+  }
+  for (const item of Object.values(profile().progress.subjects ?? {})) {
+    add(item.name, 'Eigene Fächer');
+  }
+  return [...entries.values()].sort((a,b) => a.name.localeCompare(b.name, 'de'));
 }
+
+function goalCards(query = '', category = '', limit = 12) {
+  const scores = profile().progress.subjects ?? {};
+  const name = text(query, 100);
+  const search = name.toLocaleLowerCase('de');
+  const catalog = subjectCatalog();
+  const matches = catalog.filter(item => {
+    const score = scores[subjectKey(item.name)];
+    const fits = category === '*' ? Boolean(score?.goal || score?.xp)
+      : !category || category === item.group;
+    return fits && item.name.toLocaleLowerCase('de').includes(search);
+  });
+  const rank = item => {
+    if (subjectKey(item.name) === subjectKey(name)) return 0;
+    const score = scores[subjectKey(item.name)];
+    return score?.goal ? 1 : score?.xp ? 2 : 3;
+  };
+  matches.sort((a,b) => rank(a) - rank(b));
+  const custom = name && !catalog.some(item => subjectKey(item.name) === subjectKey(name));
+  const cards = matches.slice(0, limit).map(item => {
+    const score = scores[subjectKey(item.name)] ?? {};
+    const goal = Number(score.goal) || 0;
+    const xp = Number(score.xp) || 0;
+    return `<article class="item stack subject-card">
+      <small>${escape(item.group)}</small>
+      <div class="row between"><h3>${escape(item.name)}</h3>${pill(xp + ' XP')}</div>
+      ${goal ? `<progress aria-label="Fortschritt in ${escape(item.name)}"
+          max="${goal}" value="${Math.min(xp,goal)}"></progress>
+        <strong>${xp >= goal ? 'Ziel erreicht!' : 'Noch ' + (goal-xp) + ' XP'}</strong>`
+        : '<small>Kein Ziel festgelegt</small>'}
+      <form data-goal="${escape(item.name)}">
+        ${input('Ziel in XP', 'goal', goal || '', 'type="number" min="10" max="1000000" step="10" placeholder="z. B. 100"')}
+        ${submit('Speichern')}
+      </form>
+    </article>`;
+  }).join('');
+  return `<div class="row between"><strong role="status">${matches.length} Fächer</strong>
+    ${custom ? button('„' + name + '“ als eigenes Fach hinzufügen', 'id="add-subject"', 'secondary') : ''}
+    </div>
+    ${cards ? `<div class="subject-grid">${cards}</div>
+      ${matches.length > limit ? button('Weitere Fächer anzeigen', 'id="more-subjects"') : ''}`
+      : empty('Keine Treffer. Prüfe den Filter oder gib den Namen eines eigenen Fachs ein.')}`;
+}
+
+function goalsScreen() {
+  const categories = [...subjectGroups.map(group => group[0]), 'Eigene Fächer'];
+  return `<div class="stack">
+    <div>${go('Zur Übersicht','home')}</div>
+    ${panel(`<h2>Meine Fachziele</h2>
+      <p>Aufgaben und Fachquiz bringen je 10 Fach-XP. Um ein Ziel zu entfernen, leere das Feld und speichere.</p>
+      <div class="columns">
+        <label>Fach suchen oder hinzufügen
+          <input type="search" maxlength="100" id="subject-search" placeholder="z. B. Mathematik">
+        </label>
+        <label>Bereich<select id="subject-group">
+          <option value="">Alle Fächer</option>
+          <option value="*">Mit Ziel oder XP</option>
+          ${categories.map(c => option(c,c)).join('')}
+        </select></label>
+      </div>`)}
+    <div id="subject-results" class="stack">${goalCards()}</div>
+  </div>`;
+}
+
+function refreshGoals(limit = 12) {
+  $('subject-results').innerHTML = goalCards($('subject-search').value, $('subject-group').value, limit);
+}
+
+$('view').addEventListener('input', event => {
+  if (event.target.id === 'subject-search') refreshGoals();
+});
+$('view').addEventListener('change', event => {
+  if (event.target.id === 'subject-group') refreshGoals();
+});
+$('view').addEventListener('click', event => {
+  if (event.target.id === 'more-subjects') {
+    const count = $('subject-results').querySelectorAll('.subject-card').length;
+    refreshGoals(count + 12);
+    $('subject-results').querySelectorAll('input')[count]?.focus();
+    return;
+  }
+  if (event.target.id !== 'add-subject') return;
+  const name = text($('subject-search').value, 100);
+  if (!name) return;
+  if (save((draft, active) => {
+    const scores = active.progress.subjects ??= {};
+    scores[subjectKey(name)] ??= { name, xp: 0 };
+  }, 'Fach hinzugefügt.')) {
+    $('subject-group').value = '';
+    refreshGoals();
+    $('subject-results').querySelector('input')?.focus();
+  }
+});
 
 
 // =========================================
@@ -2853,22 +2777,28 @@ $('view').addEventListener('submit', event => {
 
   )) {
 
-    render();
+    const results = $('subject-results');
+    const template = document.createElement('template');
+    template.innerHTML = goalCards(name, '');
+    const replacement = template.content.querySelector('.subject-card');
+    if (replacement && form.closest('.subject-card')) {
+      form.closest('.subject-card').replaceWith(replacement);
+      replacement.querySelector('input').focus({ preventScroll: true });
+    } else refreshGoals();
 
   }
 
 });
 
 
-// =========================================
-// FACHZIELE ZUR NAVIGATION HINZUFÜGEN
-// =========================================
-
-registerPage(
-  'goals',
-  'Fachziele',
-  goalsScreen
-);
+// Diese Unterseiten haben keinen eigenen Navigationspunkt.
+pages.settings = 'Allgemeine Einstellungen';
+screens.settings = settingsScreen;
+pages.goals = 'Fachziele';
+screens.goals = goalsScreen;
+window.addEventListener('hashchange', route);
+buildNavigation();
+route();
 // =========================================
 // STUDYPRO – RESPONSIVE NAVIGATION
 // =========================================
@@ -2897,6 +2827,7 @@ registerPage(
   );
 
   document.querySelector('.brand').append(toggle);
+  $('brand-home').addEventListener('click', () => menu(false));
 
 
   // Menü öffnen und schließen
@@ -3593,349 +3524,3 @@ window.addEventListener(
   () => window.speechSynthesis?.cancel()
 
 );
-// =========================================
-// STUDYPRO – MASKOTTCHEN PICO
-// =========================================
-
-
-// Eule zeichnen
-
-function owl(happy) {
-
-  return `
-
-    <svg
-      class="owl"
-      viewBox="0 0 120 112"
-      aria-hidden="true"
-    >
-
-      <!-- Schatten -->
-
-      <ellipse
-        cx="60"
-        cy="103"
-        rx="43"
-        ry="5"
-        fill="#19203a"
-        opacity=".12"
-      />
-
-
-      <!-- Körper und Ohren -->
-
-      <path
-
-        fill="currentColor"
-
-        d="
-          M22 44
-          Q14 24 20 9
-          L42 20
-          Q60 14 78 20
-          L100 9
-          Q106 24 98 44
-          C115 110 5 110 22 44
-          Z
-        "
-
-      />
-
-
-      <!-- Gesicht -->
-
-      <path
-
-        fill="#fff6e2"
-
-        d="
-          M60 38
-          C15 0 10 84 60 88
-          C110 84 105 0 60 38
-          Z
-        "
-
-      />
-
-
-      <!-- Augen -->
-
-      <g fill="#20213e">
-
-        ${happy ? `
-
-          <path
-
-            d="
-              M35 50
-              q7-12 14 0
-              M71 50
-              q7-12 14 0
-            "
-
-            fill="none"
-            stroke="#20213e"
-            stroke-width="5"
-            stroke-linecap="round"
-
-          />
-
-        ` : `
-
-          <circle
-            cx="42"
-            cy="47"
-            r="9"
-          />
-
-          <circle
-            cx="78"
-            cy="47"
-            r="9"
-          />
-
-          <circle
-            cx="45"
-            cy="44"
-            r="3"
-            fill="white"
-          />
-
-          <circle
-            cx="81"
-            cy="44"
-            r="3"
-            fill="white"
-          />
-
-        `}
-
-      </g>
-
-
-      <!-- Schnabel -->
-
-      <path
-
-        fill="#ed901d"
-
-        d="
-          M53 55
-          Q60 50 67 55
-          L60 64
-          Z
-        "
-
-      />
-
-
-      <!-- Wangen -->
-
-      <path
-
-        fill="#ffb5a8"
-
-        d="
-          M29 60h12v4H29z
-          M79 60h12v4H79z
-        "
-
-      />
-
-
-      <!-- Aufgeschlagenes Buch -->
-
-      <path
-
-        fill="#ffffff"
-
-        stroke="#242544"
-
-        stroke-width="3"
-
-        stroke-linejoin="round"
-
-        d="
-          M60 78
-          Q41 67 17 70
-          L23 96
-          Q43 93 60 102
-          Q77 93 97 96
-          L103 70
-          Q79 67 60 78
-          V102
-        "
-
-      />
-
-
-      <!-- Flügel -->
-
-      <path
-
-        fill="currentColor"
-
-        d="
-          M20 65
-          Q1 73 17 89
-          Q34 89 20 65
-          M100 65
-          Q119 73 103 89
-          Q86 89 100 65
-        "
-
-      />
-
-
-      <!-- Goldener Stern -->
-
-      <path
-
-        fill="#ffc34c"
-
-        d="
-          M60 1
-          L63 9
-          L72 12
-          L63 15
-          L60 23
-          L57 15
-          L48 12
-          L57 9
-          Z
-        "
-
-      />
-
-    </svg>
-
-  `;
-
-}
-
-
-// =========================================
-// NAME DES MASKOTTCHENS
-// =========================================
-
-function mascotName() {
-
-  return text(
-
-    profile().settings.mascotName,
-
-    24
-
-  ) || 'Pico';
-
-}
-
-
-// =========================================
-// MOTIVATIONSSYSTEM
-// =========================================
-
-function mascotPanel(count) {
-
-  // Sichtbarkeit überprüfen
-
-  if (profile().settings.hideMascot) {
-
-    return '';
-
-  }
-
-
-  // Verbleibende Aktivitäten
-
-  const left = dailyGoal - count;
-
-
-  // Passende Nachricht auswählen
-
-  const message =
-
-    left <= 0
-
-      ? 'Geschafft! Zeit für eine kleine Pause.'
-
-      : count === 0
-
-        ? 'Womit möchtest du heute starten?'
-
-        : left === 1
-
-          ? 'Nur noch eine Aktivität bis zum Tagesziel!'
-
-          : 'Gut gemacht! Noch ' +
-            left +
-            ' Aktivitäten bis zum Ziel.';
-
-
-  // Maskottchen darstellen
-
-  return `
-
-    <div class="buddy">
-
-      ${owl(left <= 0)}
-
-      <div>
-
-        <strong>
-
-          ${escape(mascotName())}
-
-        </strong>
-
-        <br>
-
-        ${message}
-
-      </div>
-
-    </div>
-
-  `;
-
-}
-
-
-// =========================================
-// MASKOTTCHEN-EINSTELLUNGEN SPEICHERN
-// =========================================
-
-$('view').addEventListener('submit', event => {
-
-  const form = event.target;
-
-  if (form.id !== 'mascot-form') return;
-
-  event.preventDefault();
-
-  const fields = new FormData(form);
-
-
-  if (save((draft, active) => {
-
-    active.settings.mascotName =
-
-      text(
-        fields.get('nickname'),
-        24
-      ) || 'Pico';
-
-
-    active.settings.hideMascot =
-
-      !fields.has('showOwl');
-
-
-  }, 'Maskottchen gespeichert.')) {
-
-    form.elements.nickname.value =
-      mascotName();
-
-  }
-
-});

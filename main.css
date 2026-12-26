@@ -1995,355 +1995,59 @@ button[data-letter] {
   }
 
 }
-/* =========================================
-   STUDYPRO – MASKOTTCHEN
-   ========================================= */
-
-
-/* Eule */
-
-.owl {
-
-  display: block;
-
-  width: 100px;
-
-  height: auto;
-
-  flex-shrink: 0;
-
-  color: var(--purple);
-
-  overflow: visible;
-
-  transform-origin: center bottom;
-
-  user-select: none;
-
-  pointer-events: none;
-
+/* StudyPro – Navigation, Einstellungen und Fachziele */
+#brand-home {
+  display:inline-flex; align-items:center; gap:11px;
+  min-height:44px; padding:0; border:0; background:none;
+  color:inherit; font:inherit; font-weight:inherit; letter-spacing:inherit;
 }
-
-
-/* =========================================
-   MASKOTTCHEN AUF DER STARTSEITE
-   ========================================= */
-
-.buddy {
-
-  display: flex;
-
-  align-items: center;
-
-  gap: 16px;
-
-  width: 100%;
-
-  min-width: 0;
-
-  padding: 14px 18px;
-
-  background: var(--pale);
-
-  border-radius: var(--corner, 20px);
-
-  color: var(--text);
-
-  overflow-wrap: anywhere;
-
+#brand-home:hover { color:var(--purple); }
+.settings-page, #subject-results { gap:18px; }
+.settings-page .columns { align-items:start; }
+.settings-page .design-preview { padding:24px; }
+.settings-page .design-preview :is(h2,p) {
+  position:relative; color:#fff; font-weight:650;
 }
-
-
-.buddy .owl {
-
-  width: 88px;
-
+.settings-page .design-preview::after { display:none; }
+.settings-page .design-preview .button.secondary {
+  color:#182337; background:#fff; border:1px solid #fff;
 }
-
-
-.buddy > div {
-
-  min-width: 0;
-
-  flex: 1;
-
-  font-size: .95rem;
-
-  line-height: 1.5;
-
+.settings-page .design-preview :focus-visible { outline-color:white; }
+.choice-row {
+  display:flex; align-items:center; justify-content:space-between;
+  gap:12px; min-height:48px; padding:10px 14px; cursor:pointer;
+  border:1px solid var(--line); border-radius:var(--corner,12px);
 }
-
-
-.buddy strong {
-
-  display: inline-block;
-
-  margin-bottom: 4px;
-
-  color: var(--purple);
-
-  font-size: 1.12rem;
-
-  font-weight: 800;
-
-  letter-spacing: -.025em;
-
+.choice-row:has(:checked) { background:var(--pale); color:var(--purple); }
+.choice-row input { flex:none; margin:0; width:22px; height:22px; accent-color:var(--purple); }
+#section-status:empty { display:none; }
+.subject-grid {
+  display:grid; gap:14px;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));
 }
-
-
-/* =========================================
-   MASKOTTCHEN-EINSTELLUNGEN
-   ========================================= */
-
-#mascot-form {
-
-  display: grid;
-
-  gap: 16px;
-
-  padding: clamp(18px, 3vw, 28px);
-
-  background: var(--pale);
-
-  border-radius: var(--corner, 22px);
-
+.subject-card { grid-template-rows:auto auto 1fr auto; align-content:start; }
+.subject-card h3 { min-width:0; overflow-wrap:anywhere; }
+.subject-card form { margin-top:auto; align-self:end; }
+.subject-card progress { align-self:center; }
+.subject-card small { color:var(--muted); }
+#subject-search, #subject-group, .settings-page button, #subject-results button { min-height:44px; }
+#subject-group { min-width:0; max-width:100%; text-overflow:ellipsis; }
+#add-subject { max-width:100%; }
+.buddy, #mascot-form {
+  display:flex; gap:14px; align-items:center; background:var(--pale);
+  padding:15px; border-radius:var(--corner,16px); overflow-wrap:anywhere;
 }
-
-
-#mascot-form .owl {
-
-  width: 145px;
-
-  max-width: 100%;
-
-  margin: 0 auto 10px;
-
+.buddy strong { color:var(--purple); }
+.owl { width:80px; flex:none; height:auto; color:var(--purple); }
+#mascot-form { flex-wrap:wrap; }
+#mascot-form label { flex:1 1 175px; }
+@media (prefers-reduced-motion:no-preference) {
+  .buddy .owl { animation:owl-greeting 450ms ease-out; }
+  @keyframes owl-greeting { from { transform:translateY(4px) rotate(-6deg); } }
 }
-
-
-#mascot-form input[name="nickname"] {
-
-  min-height: 48px;
-
-  padding: 12px 16px;
-
-  background: var(--surface);
-
-  border: 1px solid var(--line);
-
-  border-radius: var(--corner, 14px);
-
-  color: var(--text);
-
-  font-weight: 650;
-
-}
-
-
-#mascot-form input[name="nickname"]:focus {
-
-  border-color: var(--purple);
-
-  box-shadow: 0 0 0 4px var(--surface);
-
-}
-
-
-#mascot-form .check {
-
-  min-height: 46px;
-
-  cursor: pointer;
-
-}
-
-
-#mascot-form .button {
-
-  min-height: 48px;
-
-}
-
-
-/* =========================================
-   LEBENDIGE ANIMATIONEN
-   ========================================= */
-
-@keyframes owl-float {
-
-  0% {
-
-    transform: translateY(0);
-
-  }
-
-  50% {
-
-    transform: translateY(-5px);
-
-  }
-
-  100% {
-
-    transform: translateY(0);
-
-  }
-
-}
-
-
-@keyframes owl-welcome {
-
-  0% {
-
-    transform: scale(.85) rotate(-5deg);
-
-    opacity: 0;
-
-  }
-
-  70% {
-
-    transform: scale(1.05) rotate(3deg);
-
-    opacity: 1;
-
-  }
-
-  100% {
-
-    transform: scale(1) rotate(0);
-
-    opacity: 1;
-
-  }
-
-}
-
-
-/* Animationen nur bei erlaubter Bewegung */
-
-@media (prefers-reduced-motion: no-preference) {
-
-  .buddy .owl {
-
-    animation:
-
-      owl-float 4s ease-in-out infinite;
-
-  }
-
-
-  #mascot-form .owl {
-
-    animation:
-
-      owl-welcome 450ms ease-out;
-
-  }
-
-
-  .buddy {
-
-    transition:
-
-      box-shadow 200ms ease,
-
-      background-color 200ms ease;
-
-  }
-
-}
-
-
-/* Mausbedienung */
-
-@media (hover: hover) and (pointer: fine) {
-
-  .buddy:hover {
-
-    box-shadow:
-
-      0 8px 24px rgb(34 27 70 / 10%);
-
-  }
-
-}
-
-
-/* =========================================
-   HANDY UND IPAD
-   ========================================= */
-
-@media (max-width: 699px) {
-
-  .buddy {
-
-    gap: 12px;
-
-    padding: 12px;
-
-  }
-
-
-  .buddy .owl {
-
-    width: 74px;
-
-  }
-
-
-  .buddy > div {
-
-    font-size: .9rem;
-
-  }
-
-
-  .buddy strong {
-
-    font-size: 1.05rem;
-
-  }
-
-
-  #mascot-form {
-
-    padding: 18px;
-
-  }
-
-
-  #mascot-form .owl {
-
-    width: 125px;
-
-  }
-
-
-  #mascot-form input[name="nickname"] {
-
-    font-size: 16px;
-
-  }
-
-}
-
-
-/* Besonders kleine Bildschirme */
-
-@media (max-width: 360px) {
-
-  .buddy .owl {
-
-    width: 60px;
-
-  }
-
-  .buddy {
-
-    gap: 9px;
-
-  }
-
+@media (max-width:760px) {
+  .settings-page .columns { grid-template-columns:minmax(0,1fr); }
+  #mascot-form { display:grid; grid-template-columns:minmax(0,1fr); }
+  #mascot-form .owl { justify-self:center; }
+  .buddy .owl { width:60px; }
 }
