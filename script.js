@@ -323,7 +323,7 @@ function dailyPanel() {
         ? 'Ziel erreicht! 30 Bonus-XP erhalten.'
         : count + ' von ' + dailyGoal + ' Lernaktivitäten'}
     </strong>
-
+    ${mascotPanel(count)}
     <p>
       Jede erledigte Aufgabe und jedes abgeschlossene
       Quiz bringen 10 XP. Jede Aufgabe zählt einmal am Tag.
@@ -2379,7 +2379,50 @@ function optionsScreen() {
       </div>
 
     </form>
+    <h2>Mein Maskottchen</h2>
 
+    <form id="mascot-form">
+
+
+      ${owl(true)}
+
+
+      ${input(
+
+        'Name',
+
+        'nickname',
+
+        mascotName(),
+
+        'maxlength="24"'
+
+      )}
+
+
+      <label class="check">
+
+        <input
+
+          type="checkbox"
+
+          name="showOwl"
+
+          ${profile().settings.hideMascot
+            ? ''
+            : 'checked'}
+
+        >
+
+        Auf der Übersicht anzeigen
+
+      </label>
+
+
+      ${submit('Maskottchen speichern')}
+
+
+    </form>
   `);
 
 }
@@ -3550,3 +3593,349 @@ window.addEventListener(
   () => window.speechSynthesis?.cancel()
 
 );
+// =========================================
+// STUDYPRO – MASKOTTCHEN PICO
+// =========================================
+
+
+// Eule zeichnen
+
+function owl(happy) {
+
+  return `
+
+    <svg
+      class="owl"
+      viewBox="0 0 120 112"
+      aria-hidden="true"
+    >
+
+      <!-- Schatten -->
+
+      <ellipse
+        cx="60"
+        cy="103"
+        rx="43"
+        ry="5"
+        fill="#19203a"
+        opacity=".12"
+      />
+
+
+      <!-- Körper und Ohren -->
+
+      <path
+
+        fill="currentColor"
+
+        d="
+          M22 44
+          Q14 24 20 9
+          L42 20
+          Q60 14 78 20
+          L100 9
+          Q106 24 98 44
+          C115 110 5 110 22 44
+          Z
+        "
+
+      />
+
+
+      <!-- Gesicht -->
+
+      <path
+
+        fill="#fff6e2"
+
+        d="
+          M60 38
+          C15 0 10 84 60 88
+          C110 84 105 0 60 38
+          Z
+        "
+
+      />
+
+
+      <!-- Augen -->
+
+      <g fill="#20213e">
+
+        ${happy ? `
+
+          <path
+
+            d="
+              M35 50
+              q7-12 14 0
+              M71 50
+              q7-12 14 0
+            "
+
+            fill="none"
+            stroke="#20213e"
+            stroke-width="5"
+            stroke-linecap="round"
+
+          />
+
+        ` : `
+
+          <circle
+            cx="42"
+            cy="47"
+            r="9"
+          />
+
+          <circle
+            cx="78"
+            cy="47"
+            r="9"
+          />
+
+          <circle
+            cx="45"
+            cy="44"
+            r="3"
+            fill="white"
+          />
+
+          <circle
+            cx="81"
+            cy="44"
+            r="3"
+            fill="white"
+          />
+
+        `}
+
+      </g>
+
+
+      <!-- Schnabel -->
+
+      <path
+
+        fill="#ed901d"
+
+        d="
+          M53 55
+          Q60 50 67 55
+          L60 64
+          Z
+        "
+
+      />
+
+
+      <!-- Wangen -->
+
+      <path
+
+        fill="#ffb5a8"
+
+        d="
+          M29 60h12v4H29z
+          M79 60h12v4H79z
+        "
+
+      />
+
+
+      <!-- Aufgeschlagenes Buch -->
+
+      <path
+
+        fill="#ffffff"
+
+        stroke="#242544"
+
+        stroke-width="3"
+
+        stroke-linejoin="round"
+
+        d="
+          M60 78
+          Q41 67 17 70
+          L23 96
+          Q43 93 60 102
+          Q77 93 97 96
+          L103 70
+          Q79 67 60 78
+          V102
+        "
+
+      />
+
+
+      <!-- Flügel -->
+
+      <path
+
+        fill="currentColor"
+
+        d="
+          M20 65
+          Q1 73 17 89
+          Q34 89 20 65
+          M100 65
+          Q119 73 103 89
+          Q86 89 100 65
+        "
+
+      />
+
+
+      <!-- Goldener Stern -->
+
+      <path
+
+        fill="#ffc34c"
+
+        d="
+          M60 1
+          L63 9
+          L72 12
+          L63 15
+          L60 23
+          L57 15
+          L48 12
+          L57 9
+          Z
+        "
+
+      />
+
+    </svg>
+
+  `;
+
+}
+
+
+// =========================================
+// NAME DES MASKOTTCHENS
+// =========================================
+
+function mascotName() {
+
+  return text(
+
+    profile().settings.mascotName,
+
+    24
+
+  ) || 'Pico';
+
+}
+
+
+// =========================================
+// MOTIVATIONSSYSTEM
+// =========================================
+
+function mascotPanel(count) {
+
+  // Sichtbarkeit überprüfen
+
+  if (profile().settings.hideMascot) {
+
+    return '';
+
+  }
+
+
+  // Verbleibende Aktivitäten
+
+  const left = dailyGoal - count;
+
+
+  // Passende Nachricht auswählen
+
+  const message =
+
+    left <= 0
+
+      ? 'Geschafft! Zeit für eine kleine Pause.'
+
+      : count === 0
+
+        ? 'Womit möchtest du heute starten?'
+
+        : left === 1
+
+          ? 'Nur noch eine Aktivität bis zum Tagesziel!'
+
+          : 'Gut gemacht! Noch ' +
+            left +
+            ' Aktivitäten bis zum Ziel.';
+
+
+  // Maskottchen darstellen
+
+  return `
+
+    <div class="buddy">
+
+      ${owl(left <= 0)}
+
+      <div>
+
+        <strong>
+
+          ${escape(mascotName())}
+
+        </strong>
+
+        <br>
+
+        ${message}
+
+      </div>
+
+    </div>
+
+  `;
+
+}
+
+
+// =========================================
+// MASKOTTCHEN-EINSTELLUNGEN SPEICHERN
+// =========================================
+
+$('view').addEventListener('submit', event => {
+
+  const form = event.target;
+
+  if (form.id !== 'mascot-form') return;
+
+  event.preventDefault();
+
+  const fields = new FormData(form);
+
+
+  if (save((draft, active) => {
+
+    active.settings.mascotName =
+
+      text(
+        fields.get('nickname'),
+        24
+      ) || 'Pico';
+
+
+    active.settings.hideMascot =
+
+      !fields.has('showOwl');
+
+
+  }, 'Maskottchen gespeichert.')) {
+
+    form.elements.nickname.value =
+      mascotName();
+
+  }
+
+});
