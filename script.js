@@ -159,7 +159,10 @@ const first = {
   name: text(old?.name, 50) || defaultName,
  data: old
 };
-  return { profiles: [first], active: first.id };
+ return {
+  profiles: [prepareProfile(first)],
+  active: first.id
+};
 }
 
 let state = load();
