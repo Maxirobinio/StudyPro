@@ -143,7 +143,7 @@ function load() {
   const saved = read(storageKey);
   const profiles = Array.isArray(saved?.profiles)
     ? saved.profiles.filter(item => text(item?.id) && text(item?.name))
-      .map(item => ({ id: item.id, name: text(item.name, 50), data: normalize(item.data) }))
+     .map(prepareProfile)
     : [];
 
   if (profiles.length) {
