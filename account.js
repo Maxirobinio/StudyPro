@@ -12,6 +12,7 @@ const session = document.getElementById('account-session');
 const emailInput = document.getElementById('account-email');
 const passwordInput = document.getElementById('account-password');
 const submitButton = document.getElementById('account-submit');
+const rememberInput = document.getElementById('account-remember');
 const modeButton = document.getElementById('account-mode');
 const resetButton = document.getElementById('account-reset');
 const logoutButton = document.getElementById('account-logout');
@@ -27,7 +28,10 @@ function setBusy(value) {
   busy = value;
 
   for (const control of [
-    emailInput, passwordInput, submitButton,
+   emailInput,
+passwordInput,
+rememberInput,
+submitButton,
     modeButton, resetButton, logoutButton
   ]) {
     control.disabled = value;
@@ -118,7 +122,13 @@ form.addEventListener('submit', async event => {
     ? 'Konto wird erstellt …'
     : 'Anmeldung läuft …';
 
-  try {
+  try {ü
+       await sdk.setPersistence(
+  auth,
+  rememberInput.checked
+    ? sdk.browserLocalPersistence
+    : sdk.browserSessionPersistence
+);
     if (registering) {
       await sdk.createUserWithEmailAndPassword(auth, email, password);
     } else {
@@ -184,7 +194,10 @@ async function startAccounts() {
     const app = appSdk.initializeApp(firebaseConfig);
 
     auth = sdk.initializeAuth(app, {
-      persistence: sdk.browserSessionPersistence
+     persistence: [
+  sdk.browserLocalPersistence,
+  sdk.browserSessionPersistence
+]
     });
 
     auth.languageCode = 'de';
@@ -192,6 +205,7 @@ async function startAccounts() {
     sdk.onAuthStateChanged(auth, user => {
       passwordInput.value = '';
       address.textContent = user?.email || '';
+      rememberInput.checked = false;
       form.hidden = Boolean(user);
       session.hidden = !user;
       openButton.textContent = user ? 'Mein Konto' : 'Anmelden';
