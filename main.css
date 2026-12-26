@@ -602,3 +602,156 @@ progress {
 #account-message:empty {
   display: none;
 }
+/* =========================================
+   STUDYPRO – PERSONALISIERUNG
+   ========================================= */
+
+/* Farbdesigns */
+
+[data-color="violett"] {
+  --purple: #583ac5;
+  --pale: #eee9ff;
+}
+
+[data-color="blau"] {
+  --purple: #204fb5;
+  --pale: #e6efff;
+}
+
+[data-color="grün"] {
+  --purple: #086549;
+  --pale: #dff6ec;
+}
+
+[data-color="rose"] {
+  --purple: #a12059;
+  --pale: #ffe6f0;
+}
+
+[data-color="orange"] {
+  --purple: #9c400b;
+  --pale: #ffeddd;
+}
+
+
+/* Auswahlmöglichkeiten */
+
+.design-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 8px 14px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.design-choice input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--purple);
+}
+
+.design-choice[data-color],
+.design-choice:has(:checked) {
+  background: var(--pale);
+  color: var(--purple);
+}
+
+.design-choice:has(:checked) {
+  border-color: var(--purple);
+}
+
+
+/* Navigation */
+
+html[data-color] .nav-button[aria-current="page"] {
+  background: var(--pale);
+  color: var(--purple);
+  box-shadow: inset 3px 0 var(--purple);
+}
+
+.nav-button:hover,
+.button.secondary,
+.pill {
+  color: var(--purple);
+}
+
+
+/* Profil und Lernassistent */
+
+#profile-label::before,
+.bubble.user {
+  background: var(--purple);
+}
+
+:focus-visible {
+  outline-color: var(--purple);
+}
+
+
+/* Dynamische Farbverläufe */
+
+html[data-color]:not([data-color="violett"])
+:is(.hero, .flash, .brand span) {
+
+  background: linear-gradient(
+    120deg,
+    #172033,
+    var(--purple)
+  );
+
+  border-color: var(--purple);
+}
+
+
+/* =========================================
+   FORMEN UND ECKEN
+   ========================================= */
+
+.design-choice[data-shape="standard"] {
+  --corner: 12px;
+}
+
+[data-shape="eckig"] {
+  --corner: 3px;
+}
+
+[data-shape="rund"] {
+  --corner: 26px;
+}
+
+
+/* Formen auf die App anwenden */
+
+html:is(
+  [data-shape="eckig"],
+  [data-shape="rund"]
+)
+:is(
+  .panel,
+  .item,
+  .tile,
+  .hero,
+  .flash,
+  .button,
+  .nav-button,
+  #account-dialog,
+  #profile-label,
+  textarea,
+  select,
+  input:not([type="checkbox"], [type="radio"])
+) {
+  border-radius: var(--corner);
+}
+
+
+/* Vorschau der Formen */
+
+.design-choice[data-shape] {
+  border-radius: var(--corner, 12px);
+}
