@@ -122,7 +122,7 @@ form.addEventListener('submit', async event => {
     ? 'Konto wird erstellt …'
     : 'Anmeldung läuft …';
 
-  try {ü
+  try {
        await sdk.setPersistence(
   auth,
   rememberInput.checked
