@@ -1766,3 +1766,232 @@ html:is(
   }
 
 }
+/* =========================================
+   STUDYPRO – SPRACHAUSWAHL
+   ========================================= */
+
+
+/* Sprachauswahl */
+
+select[data-language] {
+
+  width: 100%;
+
+  min-height: 46px;
+
+  padding: 12px 15px;
+
+  background: var(--surface);
+
+  color: var(--text);
+
+  border: 1px solid var(--line);
+
+  border-radius: var(--corner, 12px);
+
+  font-weight: 600;
+
+  cursor: pointer;
+
+}
+
+
+select[data-language]:focus {
+
+  border-color: var(--purple);
+
+  box-shadow: 0 0 0 4px var(--pale);
+
+}
+
+
+/* =========================================
+   SONDERZEICHEN-TASTATUR
+   ========================================= */
+
+#keys-front,
+#keys-back {
+
+  display: flex;
+
+  flex-wrap: wrap;
+
+  gap: 7px;
+
+  padding: 12px;
+
+  background: var(--pale);
+
+  border-radius: var(--corner, 14px);
+
+  margin-bottom: 12px;
+
+}
+
+
+#keys-front:empty,
+#keys-back:empty {
+
+  display: none;
+
+}
+
+
+button[data-letter] {
+
+  display: inline-flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  min-width: 44px;
+
+  min-height: 44px;
+
+  padding: 7px 12px;
+
+  border: 1px solid var(--line);
+
+  border-radius: var(--corner, 10px);
+
+  background: var(--surface);
+
+  color: var(--purple);
+
+  font-size: 1.15rem;
+
+  font-weight: 650;
+
+  box-shadow: 0 2px 4px rgb(0 0 0 / 5%);
+
+  cursor: pointer;
+
+  touch-action: manipulation;
+
+}
+
+
+/* =========================================
+   VORLESEFUNKTION
+   ========================================= */
+
+#card-stage [data-action="read-card"] {
+
+  background: var(--purple);
+
+  color: #ffffff;
+
+  border-color: transparent;
+
+  min-height: 46px;
+
+  font-weight: 700;
+
+}
+
+
+#card-stage [data-action="stop-card"] {
+
+  background: var(--surface);
+
+  color: var(--text);
+
+  border: 1px solid var(--line);
+
+  min-height: 46px;
+
+}
+
+
+#card-stage .flash span[lang] {
+
+  display: block;
+
+  width: 100%;
+
+  overflow-wrap: anywhere;
+
+  white-space: pre-wrap;
+
+}
+
+
+/* =========================================
+   ANIMATIONEN
+   ========================================= */
+
+@media (prefers-reduced-motion: no-preference) {
+
+  button[data-letter] {
+
+    transition:
+
+      transform 120ms ease,
+
+      background-color 150ms ease,
+
+      box-shadow 150ms ease;
+
+  }
+
+  button[data-letter]:active {
+
+    transform: scale(.90);
+
+  }
+
+}
+
+
+@media (hover: hover) and (pointer: fine) {
+
+  button[data-letter]:hover {
+
+    background: var(--purple);
+
+    color: #ffffff;
+
+    transform: translateY(-2px);
+
+  }
+
+}
+
+
+/* =========================================
+   HANDY UND IPAD
+   ========================================= */
+
+@media (max-width: 699px) {
+
+  #keys-front,
+  #keys-back {
+
+    padding: 9px;
+
+    gap: 6px;
+
+  }
+
+  button[data-letter] {
+
+    flex: 0 0 44px;
+
+    min-height: 44px;
+
+    padding: 6px;
+
+    font-size: 1.1rem;
+
+  }
+
+  select[data-language] {
+
+    font-size: 16px;
+
+    min-height: 48px;
+
+  }
+
+}
