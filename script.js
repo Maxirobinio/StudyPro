@@ -851,6 +851,7 @@ const screens = {
 };
 
 function render() {
+    applyDesign();
   $('page-title').textContent = pages[page];
   $('profile-label').textContent = profile().name;
   for (const item of $('nav').querySelectorAll('button')) {
@@ -1171,9 +1172,188 @@ function registerPage(key, label, screen) {
   route();
 }
 
-buildNavigation();
+// =========================================
+// STUDYPRO – DESIGNSYSTEM
+// =========================================
+
+// Gespeichertes Design anwenden
+
+function applyDesign() {
+
+  const settings = profile().settings;
+
+  const root = document.documentElement;
+
+  root.dataset.color =
+    settings.color || 'violett';
+
+  root.dataset.shape =
+    settings.shape || 'standard';
+
+}
+
+
+// =========================================
+// DESIGN-EINSTELLUNGEN
+// =========================================
+
+function designScreen() {
+
+  const current =
+    document.documentElement.dataset;
+
+  function choices(key, names) {
+
+    return names.map(name => {
+
+      const value = name.toLowerCase();
+
+      return `
+
+        <label
+          class="design-choice"
+          data-${key}="${value}"
+        >
+
+          <input
+            type="radio"
+            name="${key}"
+            value="${value}"
+            ${current[key] === value
+              ? 'checked'
+              : ''}
+          >
+
+          ${name}
+
+        </label>
+
+      `;
+
+    }).join('');
+
+  }
+
+  return panel(`
+
+    <h2>Dein Design</h2>
+
+    <p>
+      Änderungen werden sofort für dein
+      Profil gespeichert.
+    </p>
+
+    <div id="design-options" class="stack">
+
+      <strong id="color-title">
+        Akzentfarbe
+      </strong>
+
+      <div
+        class="row"
+        role="group"
+        aria-labelledby="color-title"
+      >
+
+        ${choices('color', [
+          'Violett',
+          'Blau',
+          'Grün',
+          'Rose',
+          'Orange'
+        ])}
+
+      </div>
+
+
+      <strong id="shape-title">
+        Ecken
+      </strong>
+
+      <div
+        class="row"
+        role="group"
+        aria-labelledby="shape-title"
+      >
+
+        ${choices('shape', [
+          'Eckig',
+          'Standard',
+          'Rund'
+        ])}
+
+      </div>
+
+    </div>
+
+
+    <div class="hero">
+
+      <h2>Vorschau</h2>
+
+      <p>
+        So sieht dein Lernbereich aus.
+      </p>
+
+      ${go('Zur Übersicht', 'home')}
+
+    </div>
+
+  `);
+
+}
+
+
+// =========================================
+// DESIGN AUTOMATISCH SPEICHERN
+// =========================================
+
+$('view').addEventListener('change', event => {
+
+  const input = event.target;
+
+  if (
+    !input.matches(
+      '#design-options input[type="radio"]'
+    )
+  ) {
+    return;
+  }
+
+  if (
+    !['color', 'shape'].includes(input.name)
+  ) {
+    return;
+  }
+
+  if (save((draft, active) => {
+
+    active.settings[input.name] = input.value;
+
+  }, 'Design gespeichert.')) {
+
+    applyDesign();
+
+  } else {
+
+    render();
+
+  }
+
+});
+
+
+// =========================================
+// DESIGNSEITE REGISTRIEREN
+// =========================================
+
 window.addEventListener('hashchange', route);
-route();
+
+registerPage(
+  'design',
+  'Design',
+  designScreen
+);
 window.addEventListener('studypro-account-changed', event => {
   const accountId = event.detail?.uid;
 
