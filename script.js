@@ -157,7 +157,7 @@ function load() {
 const first = {
   id: id(),
   name: text(old?.name, 50) || defaultName,
-  data: normalize(old)
+ data: old
 };
   return { profiles: [first], active: first.id };
 }
