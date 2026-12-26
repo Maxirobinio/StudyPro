@@ -186,6 +186,35 @@ function announce(message) {
 function save(change, message) {
   const draft = JSON.parse(JSON.stringify(state));
   change(draft, profile(draft));
+    // =========================================
+  // STUDYPRO – XP UND BELOHNUNGEN
+  // =========================================
+
+  if (activity) {
+
+    const progress = profile(draft).progress;
+
+    const day = progress.days[today()] ??= {
+      actions: []
+    };
+
+    // Doppelte Belohnungen verhindern
+
+    if (!day.actions.includes(activity)) {
+
+      day.actions.push(activity);
+
+      const bonus = day.actions.length === dailyGoal;
+
+      progress.xp += bonus ? 40 : 10;
+
+      message += bonus
+        ? ' Tagesziel erreicht! +40 XP'
+        : ' +10 XP';
+
+    }
+
+  }
 
   try {
    if (
@@ -274,6 +303,7 @@ function dashboard() {
       <p>Organisiere deinen Lernstoff und behalte deine Aufgaben im Blick.</p>
       ${go('Lernaufgabe planen', 'planner')}
     </section>
+        ${dailyPanel()}
     <div class="tiles">${stats.map(([target, count, label]) => `
       <button class="tile" type="button" data-page="${target}">
         <strong>${count}</strong><small>${label}</small>
@@ -521,7 +551,11 @@ function nextQuestion() {
     score: quiz.score, total: quiz.questions.length
   };
 
-  if (save((draft, active) => active.data.results.unshift(result), 'Quizversuch gespeichert.')) {
+   if (save(
+    (draft, active) => active.data.results.unshift(result),
+    'Quizversuch gespeichert.',
+    'quiz:' + result.id
+  )) {
     quiz.finished = true;
     render();
   }
@@ -964,8 +998,16 @@ $('view').addEventListener('change', event => {
     const taskId = control.dataset.task;
     if (save((draft, active) => {
       const task = active.data.tasks.find(item => item.id === taskId);
-      if (task) task.done = control.checked;
-    }, control.checked ? 'Aufgabe erledigt.' : 'Aufgabe wieder geöffnet.')) {
+           if (task) task.done = control.checked;
+
+    }, control.checked
+      ? 'Aufgabe erledigt.'
+      : 'Aufgabe wieder geöffnet.',
+
+      control.checked
+        ? 'task:' + taskId
+        : null
+    )) {
       render();
       [...$('view').querySelectorAll('[data-task]')]
         .find(item => item.dataset.task === taskId)?.focus({ preventScroll: true });
