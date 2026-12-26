@@ -76,7 +76,25 @@ function cleanEntry(type, value) {
     case 'cards': {
       const front = text(value.front);
       const back = text(value.back);
-      return front && back ? { id: key, subject, front, back } : null;
+           const deck = text(value.deck, 80);
+
+      return front && back
+
+        ? {
+
+            id: key,
+
+            subject,
+
+            deck,
+
+            front,
+
+            back
+
+          }
+
+        : null;
     }
     case 'tasks':
       return title ? { id: key, title, subject, date, done: value.done === true } : null;
@@ -591,8 +609,73 @@ function notesScreen() {
   </div>`;
 }
 
-const filteredCards = () => data().cards.filter(card => !subjectFilter || card.subject === subjectFilter);
+// =========================================
+// STUDYPRO – KARTENFILTER
+// =========================================
 
+let selectedDeck = '';
+
+let cardQuery = '';
+
+
+// Eindeutige Zuordnung von Fach und Set
+
+function deckKey(card) {
+
+  return JSON.stringify([
+
+    card.subject,
+
+    card.deck || 'Ohne Set'
+
+  ]);
+
+}
+
+
+// Karten nach Fach, Set und Suche filtern
+
+function filteredCards() {
+
+  const query = cardQuery
+    .trim()
+    .toLowerCase();
+
+  return data().cards.filter(card =>
+
+    (
+      !subjectFilter ||
+      card.subject === subjectFilter
+    )
+
+    &&
+
+    (
+      !selectedDeck ||
+      deckKey(card) === selectedDeck
+    )
+
+    &&
+
+    [
+
+      card.subject,
+
+      card.deck || 'Ohne Set',
+
+      card.front,
+
+      card.back
+
+    ].some(value =>
+
+      value.toLowerCase().includes(query)
+
+    )
+
+  );
+
+}
 function cardStage() {
   const cards = filteredCards();
   if (!cards.length) return empty('Für diese Auswahl gibt es keine Karten.');
@@ -612,30 +695,440 @@ function cardStage() {
   `;
 }
 
-function cardsScreen() {
-  const card = editable('cards');
+// =========================================
+// STUDYPRO – LERNKARTENBIBLIOTHEK
+// =========================================
+
+
+// Kartensets automatisch ermitteln
+
+function deckButtons() {
+
+  const decks = new Map();
+
+  for (const card of data().cards) {
+
+    if (
+      subjectFilter &&
+      card.subject !== subjectFilter
+    ) {
+      continue;
+    }
+
+    const key = deckKey(card);
+
+    decks.set(
+      key,
+      (decks.get(key) || 0) + 1
+    );
+
+  }
+
+
+  // Nicht mehr vorhandene Sets zurücksetzen
+
+  if (!decks.has(selectedDeck)) {
+
+    selectedDeck = '';
+
+  }
+
+
+  // Auswahlbuttons erstellen
+
+  function chip(key, label) {
+
+    const active = selectedDeck === key;
+
+    return button(
+
+      label,
+
+      `data-deck="${escape(key)}"
+       aria-pressed="${active}"`,
+
+      active ? 'secondary' : 'quiet'
+
+    );
+
+  }
+
+
+  return chip('', 'Alle Sets') +
+
+    [...decks].map(([key, count]) => {
+
+      const [subject, deck] = JSON.parse(key);
+
+      return chip(
+
+        key,
+
+        subject +
+        ' · ' +
+        deck +
+        ' (' +
+        count +
+        ')'
+
+      );
+
+    }).join('');
+
+}
+
+
+// =========================================
+// KARTEIKARTEN AUFLISTEN
+// =========================================
+
+function libraryList() {
+
+  const cards = filteredCards();
+
   return `
-    <div class="columns">
-      ${entryForm('cards', 'Karteikarte erstellen',
-        input('Fach', 'subject', card.subject, 'maxlength="100"') +
-        area('Frage', 'front', card.front, 'required maxlength="1000"') +
-        area('Antwort', 'back', card.back, 'required maxlength="1000"'),
-        'Karte hinzufügen')}
-      ${panel(`<h2>Karteikarten üben</h2>
-        <label>Fach auswählen<select id="card-filter">
-          ${option('', 'Alle Fächer', subjectFilter)}
-          ${subjects(data().cards).map(subject => option(subject, subject, subjectFilter)).join('')}
-        </select></label>
-        <div class="stack" id="card-stage">${cardStage()}</div>`)}
-    </div>
-    <h2 class="section-title">Deine Karten</h2>
-    <div class="stack">${filteredCards().map(item => `
+
+    <h2>Deine Karten (${cards.length})</h2>
+
+  ` +
+
+  (
+
+    cards.map(item => `
+
       <article class="item row between">
-        <div>${pill(item.subject)}<h3>${escape(item.front)}</h3><p class="pre">${escape(item.back)}</p></div>
+
+        <div>
+
+          ${pill(item.subject)}
+
+          ${pill(item.deck || 'Ohne Set')}
+
+          <h3>${escape(item.front)}</h3>
+
+          <details>
+
+            <summary>
+              Antwort anzeigen
+            </summary>
+
+            <p class="pre">
+              ${escape(item.back)}
+            </p>
+
+          </details>
+
+        </div>
+
         ${controls('cards', item)}
+
       </article>
-    `).join('') || empty('Noch keine Karten in dieser Auswahl.')}</div>
+
+    `).join('')
+
+    ||
+
+    empty('Keine Karten für diese Auswahl.')
+
+  );
+
+}
+
+
+// =========================================
+// BIBLIOTHEK AKTUALISIEREN
+// =========================================
+
+function refreshCards() {
+
+  const form = $('entry-form');
+
+  if (
+
+    !edit &&
+
+    form?.elements &&
+
+    !form.elements.front.value &&
+
+    !form.elements.back.value
+
+  ) {
+
+    const [subject, deck] = selectedDeck
+
+      ? JSON.parse(selectedDeck)
+
+      : [subjectFilter, ''];
+
+    form.elements.subject.value = subject;
+
+    form.elements.deck.value = deck;
+
+  }
+
+
+  cardIndex = 0;
+
+  flipped = false;
+
+  $('card-stage').innerHTML = cardStage();
+
+  $('library-list').innerHTML = libraryList();
+
+}
+
+
+// =========================================
+// LIVE-SUCHE
+// =========================================
+
+$('view').addEventListener('input', event => {
+
+  if (event.target.id !== 'card-query') return;
+
+  cardQuery = event.target.value;
+
+  refreshCards();
+
+});
+
+
+// =========================================
+// KARTENSET AUSWÄHLEN
+// =========================================
+
+$('view').addEventListener('click', event => {
+
+  const chip = event.target.closest(
+    'button[data-deck]'
+  );
+
+  if (!chip) return;
+
+  selectedDeck = chip.dataset.deck;
+
+  $('deck-list').innerHTML = deckButtons();
+
+  refreshCards();
+
+  [...$('deck-list').querySelectorAll('button')]
+
+    .find(
+      b => b.dataset.deck === selectedDeck
+    )
+
+    ?.focus({
+      preventScroll: true
+    });
+
+});
+
+
+// =========================================
+// HAUPTSEITE DER BIBLIOTHEK
+// =========================================
+
+function cardsScreen() {
+
+  const card = editable('cards');
+
+  const chips = deckButtons();
+
+  const [subject, deck] = selectedDeck
+
+    ? JSON.parse(selectedDeck)
+
+    : [subjectFilter, ''];
+
+
+  // Vorhandene Setnamen für Vorschläge
+
+  const names = [
+
+    ...new Set(
+
+      data().cards
+        .map(c => c.deck)
+        .filter(Boolean)
+
+    )
+
+  ];
+
+
+  return `
+
+    <div class="stack">
+
+
+      ${panel(`
+
+        <h2>Kartenbibliothek</h2>
+
+        <div class="columns">
+
+          <label>
+
+            Fach
+
+            <select id="card-filter">
+
+              ${option(
+                '',
+                'Alle Fächer',
+                subjectFilter
+              )}
+
+              ${subjects(data().cards)
+
+                .map(s =>
+
+                  option(s, s, subjectFilter)
+
+                ).join('')}
+
+            </select>
+
+          </label>
+
+
+          <label>
+
+            Karten suchen
+
+            <input
+
+              id="card-query"
+
+              type="search"
+
+              value="${escape(cardQuery)}"
+
+              placeholder="Frage, Antwort, Fach oder Set"
+
+            >
+
+          </label>
+
+        </div>
+
+
+        <div class="row" id="deck-list">
+
+          ${chips}
+
+        </div>
+
+      `)}
+
+
+      <div class="columns">
+
+
+        ${panel(`
+
+          <h2>Auswahl üben</h2>
+
+          <div
+            class="stack"
+            id="card-stage"
+          >
+
+            ${cardStage()}
+
+          </div>
+
+        `)}
+
+
+        ${entryForm(
+
+          'cards',
+
+          'Karteikarte erstellen',
+
+          input(
+
+            'Fach',
+
+            'subject',
+
+            card.subject ?? subject,
+
+            'maxlength="100"'
+
+          ) +
+
+          input(
+
+            'Set',
+
+            'deck',
+
+            card.id ? card.deck : deck,
+
+            'list="deck-names" maxlength="80" placeholder="z. B. Vokabeln 1"'
+
+          ) +
+
+          `
+
+          <datalist id="deck-names">
+
+            ${names.map(n =>
+              option(n, n)
+            ).join('')}
+
+          </datalist>
+
+          ` +
+
+          area(
+
+            'Frage',
+
+            'front',
+
+            card.front,
+
+            'required maxlength="1000"'
+
+          ) +
+
+          area(
+
+            'Antwort',
+
+            'back',
+
+            card.back,
+
+            'required maxlength="1000"'
+
+          ),
+
+          'Karte hinzufügen'
+
+        )}
+
+      </div>
+
+
+      <div
+        class="stack"
+        id="library-list"
+      >
+
+        ${libraryList()}
+
+      </div>
+
+
+    </div>
+
   `;
+
 }
 
 function plannerScreen() {
@@ -1061,6 +1554,7 @@ function profilesScreen() {
 
 function resetProfileView() {
   edit = null;
+    selectedDeck = cardQuery = '';
   search = subjectFilter = sourceId = '';
   cardIndex = 0;
   flipped = false;
@@ -1217,7 +1711,11 @@ function saveEntry(type, values) {
     edit = null;
     if (type === 'notes') search = '';
     if (type === 'cards') {
-      subjectFilter = '';
+        subjectFilter = item.subject;
+
+      selectedDeck = deckKey(item);
+
+      cardQuery = '';
       cardIndex = 0;
       flipped = false;
     }
@@ -1331,14 +1829,17 @@ $('view').addEventListener('input', event => {
 $('view').addEventListener('change', event => {
   const control = event.target;
 
-  if (control.id === 'card-filter') {
-    subjectFilter = control.value;
-    cardIndex = 0;
-    flipped = false;
-    render();
-    $('card-filter').focus({ preventScroll: true });
-  }
+   if (control.id === 'card-filter') {
 
+    subjectFilter = control.value;
+
+    selectedDeck = '';
+
+    $('deck-list').innerHTML = deckButtons();
+
+    refreshCards();
+
+  }
   if (control.id === 'source-note') sourceId = control.value;
 
   if (control.id === 'import-file') {
