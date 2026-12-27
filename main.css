@@ -678,7 +678,222 @@ progress {
 .design-choice:has(:checked) {
   border-color: var(--purple);
 }
+/* =========================================
+   STUDYPRO – FARBUTTONS
+   ========================================= */
 
+.color-button-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(150px, 100%), 1fr)
+  );
+  gap: 12px;
+  width: 100%;
+}
+
+
+/* Einzelner Farbbutton */
+
+.color-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+
+  min-width: 0;
+  min-height: 58px;
+  padding: 12px 14px;
+
+  background: var(--pale);
+  color: var(--purple);
+
+  border: 2px solid transparent;
+  border-radius: var(--corner, 16px);
+
+  font-size: 15px;
+  font-weight: 700;
+
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+
+/* Auswahlfeld optisch ausblenden */
+
+.color-button input[type="radio"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+  white-space: nowrap;
+}
+
+
+/* Farbiger Kreis */
+
+.color-button-dot {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+
+  background: var(--purple);
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.65);
+
+  box-shadow: 0 2px 5px rgba(0,0,0,0.12);
+}
+
+
+/* Farbname */
+
+.color-button-name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+
+/* Auswahlhaken */
+
+.color-button-check {
+  opacity: 0;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1;
+
+  transform: scale(0.7);
+
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+
+/* Aktive Farbe */
+
+.color-button:has(input:checked) {
+  background: var(--purple);
+  color: #ffffff;
+  border-color: var(--purple);
+
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+
+/* Kreis bei aktiver Farbe */
+
+.color-button:has(input:checked)
+.color-button-dot {
+  background: #ffffff;
+  border-color: #ffffff;
+}
+
+
+/* Haken anzeigen */
+
+.color-button:has(input:checked)
+.color-button-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+
+/* Mausbewegung */
+
+@media (hover: hover) {
+
+  .color-button:hover {
+    transform: translateY(-2px);
+    border-color: var(--purple);
+
+    box-shadow: 0 5px 14px rgba(0,0,0,0.12);
+  }
+
+}
+
+
+/* Beim Anklicken */
+
+.color-button:active {
+  transform: scale(0.97);
+}
+
+
+/* Tastaturbedienung */
+
+.color-button:has(input:focus-visible) {
+  outline: 3px solid var(--purple);
+  outline-offset: 4px;
+}
+
+
+/* Smartphones */
+
+@media (max-width: 600px) {
+
+  .color-button-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .color-button {
+    min-height: 54px;
+    padding: 10px;
+    gap: 7px;
+    font-size: 14px;
+  }
+
+  .color-button-dot {
+    width: 18px;
+    height: 18px;
+  }
+
+}
+
+
+/* Sehr kleine Displays */
+
+@media (max-width: 360px) {
+
+  .color-button-grid {
+    grid-template-columns: 1fr;
+  }
+
+}
+
+
+/* Reduzierte Animationen */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .color-button,
+  .color-button-check {
+    transition: none;
+    transform: none;
+  }
+
+  .color-button:hover,
+  .color-button:active {
+    transform: none;
+  }
+
+}
 
 /* Navigation */
 
