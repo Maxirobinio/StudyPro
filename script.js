@@ -5249,8 +5249,8 @@ function render() {
 
    $('view').innerHTML = content + hints;
 
-  // Gespeicherte Designfarbe in der Vorschau anzeigen.
-  updateColorPreview();
+   // Gespeicherte Farbe und Eckenform anzeigen.
+  updateDesignPreview();
 
 
   // =========================================
@@ -5651,27 +5651,58 @@ function applyDesign() {
 // DESIGN-EINSTELLUNGEN
 // =========================================
 // =========================================
-// STUDYPRO – AKTIVE FARBE ANZEIGEN
+// STUDYPRO – DESIGNVORSCHAU AKTUALISIEREN
 // =========================================
 
-function updateColorPreview() {
+function updateDesignPreview() {
 
-  // Ausgabefeld der Vorschau ermitteln.
-  const output = $('active-color-name');
+  // Designbereich ermitteln.
+  const options = $('design-options');
 
   // Nur auf der Einstellungsseite ausführen.
-  if (!output) return;
+  if (!options) return;
 
-  // Namen des ausgewählten Farbbuttons ermitteln.
-  const label = document.querySelector(
-    '#design-options .color-button:has(input:checked) .color-button-name'
+
+  // =========================================
+  // AKTIVE FARBE ERMITTELN
+  // =========================================
+
+  const color = options.querySelector(
+    'input[name="color"]:checked'
   );
 
-  // Aktuelle Farbe als Text anzeigen.
-  output.textContent =
-    label?.textContent.trim() || 'Keine Auswahl';
+
+  // =========================================
+  // AKTIVE ECKENFORM ERMITTELN
+  // =========================================
+
+  const shape = options.querySelector(
+    'input[name="shape"]:checked'
+  );
+
+
+  // =========================================
+  // FARBNAMEN ANZEIGEN
+  // =========================================
+
+  $('active-color-name').textContent =
+    color
+      ?.closest('label')
+      ?.querySelector('.color-button-name')
+      ?.textContent.trim() || 'Keine Auswahl';
+
+
+  // =========================================
+  // ECKENFORM ANZEIGEN
+  // =========================================
+
+  $('active-shape-name').textContent =
+    shape
+      ?.closest('label')
+      ?.textContent.trim() || 'Keine Auswahl';
 
 }
+
 function designScreen() {
 
   const current =
@@ -5805,8 +5836,9 @@ function designScreen() {
       <h2>Vorschau</h2>
 
             <p>
-        Aktive Farbe:
-        <strong id="active-color-name"></strong>
+        Aktive Farbe: <strong id="active-color-name"></strong>
+        <br>
+        Ecken: <strong id="active-shape-name"></strong>
       </p>
 
       ${go('Zur Übersicht', 'home')}
