@@ -4725,42 +4725,195 @@ const screens = {
   grades: gradesScreen, share: shareScreen, profiles: profilesScreen
 };
 
+// =========================================
+// STUDYPRO – ZENTRALE SEITENDARSTELLUNG
+// =========================================
+
 function render() {
 
   // =========================================
-  // STUDYPRO – MIGRATIONSSTATUS AKTUALISIEREN
+  // 1. DESIGN DES AKTIVEN PROFILS ANWENDEN
   // =========================================
 
-  showMigrationStatus();
+  applyDesign();
 
-    applyDesign();
-    // Ausgeblendete Seiten berücksichtigen
+
+  // =========================================
+  // 2. SICHTBARKEIT DER SEITE ÜBERPRÜFEN
+  // =========================================
+
+  // Falls ein Lernbereich durch die persönlichen
+  // Einstellungen ausgeblendet wurde, wird der
+  // Benutzer zur Übersicht weitergeleitet.
 
   if (!isVisible(page)) {
 
     page = 'home';
 
+
     history.replaceState(
+
       null,
+
       '',
+
       '#home'
+
     );
 
   }
 
 
+  // =========================================
+  // 3. MIGRATIONSSTATUS AKTUALISIEREN
+  // =========================================
+
+  // Die tatsächlich sichtbare Seite wurde
+  // bereits ermittelt.
+  //
+  // Dadurch erscheint die Versionsanzeige
+  // ausschließlich im vorgesehenen Bereich
+  // oder bei einer bestehenden Speichersperre.
+
+  showMigrationStatus();
+
+
+  // =========================================
+  // 4. NAVIGATION AKTUALISIEREN
+  // =========================================
+
   updateNavigation();
+
+
+  // =========================================
+  // 5. SEITENTITEL AKTUALISIEREN
+  // =========================================
+
   $('page-title').textContent = pages[page];
- showProfileLabel();
-  for (const item of $('nav').querySelectorAll('button')) {
-    if (item.dataset.page === page) item.setAttribute('aria-current', 'page');
-    else item.removeAttribute('aria-current');
+
+
+  // =========================================
+  // 6. AKTIVES BENUTZERPROFIL ANZEIGEN
+  // =========================================
+
+  showProfileLabel();
+
+
+  // =========================================
+  // 7. BARRIEREFREIHEIT DES PROFILBUTTONS
+  // =========================================
+
+  // Screenreader erhalten zusätzlich den
+  // Namen des tatsächlich aktiven Profils.
+
+  $('profile-label').setAttribute(
+
+    'aria-label',
+
+    'Aktives Profil: ' +
+
+    profile().name +
+
+    '. Profil öffnen oder wechseln'
+
+  );
+
+
+  // =========================================
+  // 8. AKTIVEN NAVIGATIONSPUNKT MARKIEREN
+  // =========================================
+
+  for (
+
+    const item of
+
+    $('nav').querySelectorAll('button')
+
+  ) {
+
+    if (item.dataset.page === page) {
+
+      item.setAttribute(
+
+        'aria-current',
+
+        'page'
+
+      );
+
+    } else {
+
+      item.removeAttribute(
+
+        'aria-current'
+
+      );
+
+    }
+
   }
+
+
+  // =========================================
+  // 9. SEITENINHALT ERZEUGEN
+  // =========================================
+
   const content = screens[page]();
-  const hints = content.includes('list="subject-hints"')
-    ? `<datalist id="subject-hints">${subjectCatalog().map(item => option(item.name, item.name)).join('')}</datalist>` : '';
+
+
+  // =========================================
+  // 10. FÄCHERVORSCHLÄGE ERZEUGEN
+  // =========================================
+
+  // Die Fächerbibliothek wird nur dann in
+  // das HTML eingefügt, wenn die aktuelle
+  // Seite tatsächlich ein Fachfeld besitzt.
+
+  const hints = content.includes(
+
+    'list="subject-hints"'
+
+  )
+
+    ? '<datalist id="subject-hints">' +
+
+      subjectCatalog().map(
+
+        item => option(
+
+          item.name,
+
+          item.name
+
+        )
+
+      ).join('') +
+
+      '</datalist>'
+
+    : '';
+
+
+  // =========================================
+  // 11. SEITENINHALT ANZEIGEN
+  // =========================================
+
   $('view').innerHTML = content + hints;
-  if ($('chat')) $('chat').scrollTop = $('chat').scrollHeight;
+
+
+  // =========================================
+  // 12. LERNASSISTENT AKTUALISIEREN
+  // =========================================
+
+  const chatBox = $('chat');
+
+
+  if (chatBox) {
+
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+  }
+
 }
 
 function route() {
