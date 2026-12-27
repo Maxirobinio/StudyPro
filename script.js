@@ -615,40 +615,163 @@ function prepareProfile(item) {
 // STUDYPRO – GESAMTEN SPEICHERSTAND PRÜFEN
 // =========================================
 
-function decodeState(value) {
+// =========================================
+// STUDYPRO – DATENVERSIONSVERWALTUNG
+// =========================================
+
+// Aktuell unterstützte interne Datenversion.
+//
+// Version 0:
+// Bisherige Speicherstände ohne Versionsnummer.
+//
+// Version 1:
+// Speicherstände mit Versionsverwaltung,
+// Migrationsprotokoll und Sicherung.
+//
+// Die Versionsnummer der exportierten
+// Sicherungsdateien wird getrennt verwaltet.
+
+const DATA_VERSION = 1;
+
+
+// =========================================
+// AUSSTEHENDE MIGRATION
+// =========================================
+
+// Enthält ausschließlich Informationen über
+// eine noch nicht abgeschlossene Migration.
+//
+// Nach erfolgreicher Speicherung wird dieser
+// Wert wieder auf null gesetzt.
+
+let pendingMigration = null;
+
+
+// =========================================
+// SCHLÜSSEL DER MIGRATIONSSICHERUNG
+// =========================================
+
+function migrationKey() {
+
+  // Durch die Verbindung mit storageKey
+  // erhält jedes Konto eine eigene Sicherung.
+  //
+  // Auch der Gastbereich bleibt getrennt.
+
+  return 'studypro:before-v1:' + storageKey;
+
+}
+
+
+// =========================================
+// STUDYPRO – DATENVERSION ERKENNEN
+// =========================================
+
+function readVersion(value) {
 
   // =========================================
-  // SPEICHERFORMAT ÜBERPRÜFEN
+  // GRUNDSTRUKTUR ÜBERPRÜFEN
   // =========================================
 
   checkStorage(
 
-    isRecord(value) &&
-
-    Array.isArray(value.profiles)
+    isRecord(value)
 
   );
 
 
-  // Es muss mindestens ein Profil existieren.
+  // =========================================
+  // EXPORTDATEIEN VON INTERNEN DATEN TRENNEN
+  // =========================================
+
+  // Exportierte Sicherungsdateien besitzen
+  // eine eigene Versionsnummer.
+  //
+  // Diese dürfen nicht versehentlich als
+  // interner Speicherstand behandelt werden.
+
+  if (Object.hasOwn(value, 'version')) {
+
+    throw Error('version');
+
+  }
+
+
+  // =========================================
+  // ÄLTEREN SPEICHERSTAND ERKENNEN
+  // =========================================
+
+  if (
+
+    !Object.hasOwn(value, 'schemaVersion')
+
+  ) {
+
+    return 0;
+
+  }
+
+
+  // =========================================
+  // UNTERSTÜTZTE VERSION ÜBERPRÜFEN
+  // =========================================
+
+  if (
+
+    value.schemaVersion !== DATA_VERSION
+
+  ) {
+
+    throw Error('version');
+
+  }
+
+
+  return DATA_VERSION;
+
+}
+
+
+// =========================================
+// STUDYPRO – GESAMTEN SPEICHERSTAND PRÜFEN
+// =========================================
+
+function decodeState(value) {
+
+  // =========================================
+  // DATENVERSION ÜBERPRÜFEN
+  // =========================================
+
+  readVersion(value);
+
+
+  // =========================================
+  // PROFILLISTE ÜBERPRÜFEN
+  // =========================================
 
   checkStorage(
+
+    Array.isArray(value.profiles) &&
 
     value.profiles.length > 0
 
   );
 
 
-  // Doppelte Profil-IDs verhindern.
+  // Bereits verwendete Profil-IDs sammeln.
 
   const seen = new Set();
 
 
   // =========================================
-  // ALLE PROFILE ÜBERPRÜFEN
+  // ALLE PROFILE DURCHGEHEN
   // =========================================
 
   const profiles = value.profiles.map(item => {
+
+    // =========================================
+    // PROFILSTRUKTUR ÜBERPRÜFEN
+    // =========================================
 
     checkStorage(
 
@@ -661,12 +784,20 @@ function decodeState(value) {
     );
 
 
+    // =========================================
+    // PROFILNAMEN ÜBERPRÜFEN
+    // =========================================
+
     checkStorage(
 
       item.name.trim().length <= 50
 
     );
 
+
+    // =========================================
+    // DOPPELTE PROFIL-IDs VERHINDERN
+    // =========================================
 
     checkStorage(
 
@@ -677,8 +808,9 @@ function decodeState(value) {
     );
 
 
-    // Mindestens ein bekannter Datentyp
-    // muss vorhanden sein.
+    // =========================================
+    // LERNINHALTE ÜBERPRÜFEN
+    // =========================================
 
     checkStorage(
 
@@ -691,8 +823,13 @@ function decodeState(value) {
     );
 
 
+    // Erfolgreich geprüfte Profil-ID merken.
+
     seen.add(item.id);
 
+
+    // Vorhandene Prüffunktion aus Schritt 2
+    // für jedes Profil weiterverwenden.
 
     return prepareProfile(item);
 
@@ -711,7 +848,7 @@ function decodeState(value) {
 
 
   // =========================================
-  // GEPRÜFTEN SPEICHERSTAND ZURÜCKGEBEN
+  // GEPRÜFTE DATEN ZURÜCKGEBEN
   // =========================================
 
   return {
@@ -726,33 +863,463 @@ function decodeState(value) {
 
 
 // =========================================
+// STUDYPRO – ALTE GASTDATEN ÜBERNEHMEN
+// =========================================
+
+function legacyState(old) {
+
+  // =========================================
+  // ALTES DATENFORMAT ÜBERPRÜFEN
+  // =========================================
+
+  checkStorage(
+
+    readVersion(old) === 0
+
+  );
+
+
+  // Eine moderne Profilstruktur darf nicht
+  // als alter Einzelprofilstand behandelt werden.
+
+  checkStorage(
+
+    !Object.hasOwn(old, 'profiles')
+
+  );
+
+
+  // Mindestens ein bekannter Datentyp
+  // muss vorhanden sein.
+
+  checkStorage(
+
+    types.some(
+
+      type => Array.isArray(old[type])
+
+    )
+
+  );
+
+
+  // =========================================
+  // NEUE DATENSTRUKTUR VORBEREITEN
+  // =========================================
+
+  const data = blank();
+
+
+  // =========================================
+  // VORHANDENE LERNINHALTE ÜBERNEHMEN
+  // =========================================
+
+  for (const type of types) {
+
+    if (Object.hasOwn(old, type)) {
+
+      data[type] = old[type];
+
+    }
+
+  }
+
+
+  // =========================================
+  // ERSTES PROFIL ERSTELLEN
+  // =========================================
+
+  const first = prepareProfile({
+
+    id: id(),
+
+    name: text(old.name, 50) || 'Gast',
+
+    data
+
+  });
+
+
+  // =========================================
+  // AUFBEREITETEN SPEICHERSTAND ZURÜCKGEBEN
+  // =========================================
+
+  return {
+
+    active: first.id,
+
+    profiles: [first]
+
+  };
+
+}
+
+
+// =========================================
+// STUDYPRO – SPEICHERQUELLE ÜBERPRÜFEN
+// =========================================
+
+function sourceUnchanged() {
+
+  return (
+
+    // Die Speicherung darf nicht gesperrt sein.
+
+    lastSnapshot !== undefined &&
+
+
+    // Der aktuell gespeicherte Stand muss
+    // dem zuletzt geladenen Zustand entsprechen.
+
+    localStorage.getItem(storageKey)
+
+      === lastSnapshot &&
+
+
+    // Bei einer Migration muss zusätzlich
+    // die ursprüngliche Quelle unverändert sein.
+
+    (
+
+      !pendingMigration ||
+
+      localStorage.getItem(
+
+        pendingMigration.source
+
+      ) === pendingMigration.raw
+
+    )
+
+  );
+
+}
+
+
+// =========================================
+// STUDYPRO – MIGRATIONSANZEIGE ERSTELLEN
+// =========================================
+
+// Die Anzeige wird dynamisch erzeugt.
+//
+// Deshalb sind keine Änderungen an der
+// index.html erforderlich.
+
+const migrationBox = document.createElement('div');
+
+migrationBox.className = 'stack';
+
+
+// =========================================
+// INFORMATIONSTEXT
+// =========================================
+
+const migrationText = document.createElement('small');
+
+
+// =========================================
+// WIEDERHERSTELLUNGSBUTTON
+// =========================================
+
+const recoveryButton = document.createElement('button');
+
+
+recoveryButton.type = 'button';
+
+
+recoveryButton.className = 'button secondary';
+
+
+recoveryButton.textContent =
+
+  'Stand vor der Umstellung herunterladen';
+
+
+// =========================================
+// ELEMENTE ZUSAMMENFÜGEN
+// =========================================
+
+migrationBox.append(
+
+  migrationText,
+
+  recoveryButton
+
+);
+
+
+// Oberhalb des eigentlichen Seiteninhalts
+// einfügen.
+
+$('view').before(migrationBox);
+
+
+// =========================================
+// STUDYPRO – MIGRATIONSSTATUS ANZEIGEN
+// =========================================
+
+function showMigrationStatus() {
+
+  let available = false;
+
+
+  // =========================================
+  // VORHANDENE SICHERUNG ERKENNEN
+  // =========================================
+
+  try {
+
+    available =
+
+      localStorage.getItem(
+
+        migrationKey()
+
+      ) !== null;
+
+
+  } catch {
+
+    available = false;
+
+  }
+
+
+  // =========================================
+  // SPEICHERSPERRE ERKENNEN
+  // =========================================
+
+  const locked =
+
+    lastSnapshot === undefined;
+
+
+  // =========================================
+  // SICHTBARKEIT FESTLEGEN
+  // =========================================
+
+  // Die Versionsanzeige soll im Bereich
+  // "Teilen & Sichern" sichtbar sein.
+  //
+  // Bei einem Ladefehler darf eine vorhandene
+  // Sicherung auch auf anderen Seiten
+  // heruntergeladen werden.
+
+  const show =
+
+    locked ||
+
+    page === 'share';
+
+
+  migrationBox.style.display =
+
+    show
+
+      ? 'grid'
+
+      : 'none';
+
+
+  // =========================================
+  // WIEDERHERSTELLUNGSBUTTON ANZEIGEN
+  // =========================================
+
+  recoveryButton.style.display =
+
+    available
+
+      ? ''
+
+      : 'none';
+
+
+  // =========================================
+  // STATUSMELDUNG ERSTELLEN
+  // =========================================
+
+  migrationText.textContent =
+
+    locked
+
+      ? ''
+
+      : pendingMigration
+
+        ? 'Umstellung auf Datenformat 1 beim nächsten Speichern.'
+
+        : 'Datenformat 1' +
+
+          (
+
+            typeof state.lastMigration?.at === 'string'
+
+              ? ' · Umgestellt am ' +
+
+                new Date(
+
+                  state.lastMigration.at
+
+                ).toLocaleString('de-DE')
+
+              : ''
+
+          );
+
+}
+
+
+// =========================================
+// STUDYPRO – FRÜHEREN STAND HERUNTERLADEN
+// =========================================
+
+recoveryButton.addEventListener('click', () => {
+
+  try {
+
+    // =========================================
+    // GESICHERTE ORIGINALDATEN LADEN
+    // =========================================
+
+    const backup = JSON.parse(
+
+      localStorage.getItem(
+
+        migrationKey()
+
+      )
+
+    );
+
+
+    // =========================================
+    // URSPRÜNGLICHE DATENQUELLE ERKENNEN
+    // =========================================
+
+    const legacy =
+
+      backup.source === 'studypro-data';
+
+
+    // =========================================
+    // KONTOZUGEHÖRIGKEIT ÜBERPRÜFEN
+    // =========================================
+
+    checkStorage(
+
+      legacy
+
+        ? storageKey === guestStorageKey
+
+        : backup.source === storageKey
+
+    );
+
+
+    // =========================================
+    // ORIGINALEN SPEICHERSTAND LESEN
+    // =========================================
+
+    const original = JSON.parse(
+
+      backup.raw
+
+    );
+
+
+    // =========================================
+    // GESICHERTE DATEN ÜBERPRÜFEN
+    // =========================================
+
+    const saved = legacy
+
+      ? legacyState(original)
+
+      : decodeState(original);
+
+
+    // =========================================
+    // BESTÄTIGUNG ANFORDERN
+    // =========================================
+
+    if (
+
+      window.confirm(
+
+        'Früheren Stand aller damaligen Profile vom ' +
+
+        new Date(
+
+          backup.at
+
+        ).toLocaleString('de-DE') +
+
+        ' als unverschlüsselte Sicherung herunterladen?'
+
+      )
+
+    ) {
+
+      // =========================================
+      // BACKUPSYSTEM AUS SCHRITT 3 VERWENDEN
+      // =========================================
+
+      download(
+
+        'profile-backup',
+
+        saved
+
+      );
+
+    }
+
+
+  } catch {
+
+    announce(
+
+      'Die lokale Sicherung konnte nicht gelesen werden.'
+
+    );
+
+  }
+
+});
+
+
+// =========================================
 // STUDYPRO – SICHERES LADEN DER DATEN
 // =========================================
 
 function load() {
 
-  // Vorherige Speicherwarnung zurücksetzen.
+  // =========================================
+  // VORHERIGE WARNUNGEN ZURÜCKSETZEN
+  // =========================================
 
   storageWarning.hidden = true;
 
 
-  // Speichern zunächst sperren, bis der
-  // Speicherstand erfolgreich geladen wurde.
+  // Die Speicherung zunächst sperren,
+  // bis alle Prüfungen abgeschlossen sind.
 
   lastSnapshot = undefined;
 
 
+  // Eine vorherige Migration darf nicht
+  // auf ein anderes Konto übertragen werden.
+
+  pendingMigration = null;
+
+
   // =========================================
-  // GAST ODER BENUTZERKONTO ERKENNEN
+  // GASTBEREICH ERKENNEN
   // =========================================
 
-  const guest = storageKey === guestStorageKey;
+  const guest =
 
-  const name = guest
-
-    ? 'Gast'
-
-    : 'Mein Lernprofil';
+    storageKey === guestStorageKey;
 
 
   try {
@@ -770,17 +1337,49 @@ function load() {
 
     if (raw !== null) {
 
-      // JSON lesen und vollständig überprüfen.
+      // =========================================
+      // JSON LESEN
+      // =========================================
 
-      const saved = decodeState(
-
-        JSON.parse(raw)
-
-      );
+      const original = JSON.parse(raw);
 
 
-      // Originalzustand für die spätere
-      // Konflikterkennung merken.
+      // =========================================
+      // SPEICHERSTAND ÜBERPRÜFEN
+      // =========================================
+
+      const saved = decodeState(original);
+
+
+      // =========================================
+      // ÄLTERE DATENVERSION ERKENNEN
+      // =========================================
+
+      if (
+
+        readVersion(original) === 0
+
+      ) {
+
+        // Die Migration erfolgt erst beim
+        // nächsten erfolgreichen Speichern.
+
+        pendingMigration = {
+
+          source: storageKey,
+
+          raw,
+
+          from: 'unversioniert'
+
+        };
+
+      }
+
+
+      // =========================================
+      // ORIGINALZUSTAND MERKEN
+      // =========================================
 
       lastSnapshot = raw;
 
@@ -791,83 +1390,89 @@ function load() {
 
 
     // =========================================
-    // ÄLTERE STUDYPRO-DATEN ERKENNEN
+    // SEHR ALTE GASTDATEN ERKENNEN
     // =========================================
 
-    // Alte Gastdaten ausschließlich im
-    // Gastbereich berücksichtigen.
+    // Der frühere StudyPro-Speicherschlüssel
+    // darf ausschließlich im Gastbereich
+    // ausgewertet werden.
 
-    const legacy = guest
+    const old = guest
 
       ? localStorage.getItem('studypro-data')
 
       : null;
 
 
-    const old = legacy === null
+    if (old !== null) {
 
-      ? {}
+      // =========================================
+      // ALTE DATEN AUFBEREITEN
+      // =========================================
 
-      : JSON.parse(legacy);
+      const saved = legacyState(
 
-
-    if (legacy !== null) {
-
-      checkStorage(
-
-        isRecord(old) &&
-
-        types.some(
-
-          type => Array.isArray(old[type])
-
-        )
+        JSON.parse(old)
 
       );
 
+
+      // =========================================
+      // MIGRATION VORMERKEN
+      // =========================================
+
+      pendingMigration = {
+
+        source: 'studypro-data',
+
+        raw: old,
+
+        from: 'studypro-data'
+
+      };
+
+
+      // Für den aktuellen Speicherschlüssel
+      // existiert noch kein Eintrag.
+
+      lastSnapshot = null;
+
+
+      return saved;
+
     }
 
 
     // =========================================
-    // LERNINHALTE ÜBERNEHMEN
+    // NEUES PROFIL ERSTELLEN
     // =========================================
 
-    const data = blank();
-
-
-    for (const type of types) {
-
-      if (Object.hasOwn(old, type)) {
-
-        data[type] = old[type];
-
-      }
-
-    }
-
-
-    // =========================================
-    // ERSTES PROFIL ERSTELLEN
-    // =========================================
+    // Dieser Bereich wird ausschließlich
+    // verwendet, wenn keine gespeicherten
+    // Anwendungsdaten vorhanden sind.
 
     const first = prepareProfile({
 
       id: id(),
 
-      name: text(old.name, 50) || name,
+      name: guest
 
-      data
+        ? 'Gast'
+
+        : 'Mein Lernprofil'
 
     });
 
 
-    // Für dieses Profil existiert bisher
-    // noch kein aktueller Speicherstand.
-
     lastSnapshot = null;
 
 
+    // Neue Profile beginnen direkt mit
+    // dem aktuellen Datenformat.
+
     return {
+
+      schemaVersion: DATA_VERSION,
 
       profiles: [first],
 
@@ -876,24 +1481,29 @@ function load() {
     };
 
 
-  } catch {
+  } catch (error) {
 
     // =========================================
-    // BESCHÄDIGTEN SPEICHERSTAND SCHÜTZEN
+    // UNBEKANNTE DATENVERSION
     // =========================================
 
     lockStorage(
 
-      'Der Speicherstand konnte nicht sicher geladen werden.'
+      error.message === 'version'
+
+        ? 'Unbekannte Datenversion. Bitte aktualisiere StudyPro.'
+
+        : 'Der Speicherstand konnte nicht sicher geladen werden.'
 
     );
 
 
-    // Vorübergehend ein leeres Profil
-    // im Arbeitsspeicher anzeigen.
-    //
-    // Der ursprüngliche lokale Speicherstand
-    // wird dabei nicht überschrieben.
+    // =========================================
+    // GESCHÜTZTEN LESEMODUS STARTEN
+    // =========================================
+
+    // Das ursprüngliche Profil wird im
+    // Browserspeicher nicht überschrieben.
 
     const empty = prepareProfile({
 
@@ -1091,26 +1701,23 @@ function save(change, message, activity = null) {
     // SPEICHERSTAND VOLLSTÄNDIG PRÜFEN
     // =========================================
 
+       // =========================================
+    // STUDYPRO – SPEICHERSTAND VALIDIEREN
+    // =========================================
+
     const checked = decodeState(draft);
-
-
-    // Erst nach erfolgreicher Überprüfung
-    // in JSON umwandeln.
-
-    const raw = JSON.stringify(checked);
 
 
     // =========================================
     // ÄNDERUNGEN IN ANDEREN TABS ERKENNEN
     // =========================================
 
-    if (
-      localStorage.getItem(storageKey)
-      !== lastSnapshot
-    ) {
+    if (!sourceUnchanged()) {
 
       lockStorage(
+
         'Der Speicherstand wurde anderswo geändert.'
+
       );
 
       return false;
@@ -1119,24 +1726,177 @@ function save(change, message, activity = null) {
 
 
     // =========================================
-    // DATEN LOKAL SPEICHERN
+    // AUTOMATISCHE DATENMIGRATION
+    // =========================================
+
+    // Eine Migration wird nur durchgeführt,
+    // wenn tatsächlich ein älterer
+    // Speicherstand erkannt wurde.
+
+    if (pendingMigration) {
+
+      const {
+
+        source,
+
+        raw,
+
+        from
+
+      } = pendingMigration;
+
+
+      // =========================================
+      // ZEITPUNKT DER MIGRATION ERFASSEN
+      // =========================================
+
+      const at = new Date().toISOString();
+
+
+      // =========================================
+      // ORIGINALDATEN SICHERN
+      // =========================================
+
+      // Die bisherigen Daten werden vor der
+      // Umstellung unverändert gesichert.
+
+      const backup = JSON.stringify({
+
+        source,
+
+        raw,
+
+        from,
+
+        at
+
+      });
+
+
+      // Für jedes Benutzerkonto und den
+      // Gastbereich existiert ein eigener
+      // Sicherungsschlüssel.
+
+      const key = migrationKey();
+
+
+      // =========================================
+      // SICHERUNG SPEICHERN
+      // =========================================
+
+      localStorage.setItem(
+
+        key,
+
+        backup
+
+      );
+
+
+      // =========================================
+      // SICHERUNG ÜBERPRÜFEN
+      // =========================================
+
+      // Erst wenn die Sicherung erfolgreich
+      // geschrieben und zurückgelesen wurde,
+      // darf die Migration fortgesetzt werden.
+
+      if (
+
+        localStorage.getItem(key) !== backup
+
+      ) {
+
+        throw new Error('backup');
+
+      }
+
+
+      // =========================================
+      // MIGRATION DOKUMENTIEREN
+      // =========================================
+
+      checked.lastMigration = {
+
+        from,
+
+        to: DATA_VERSION,
+
+        at
+
+      };
+
+    }
+
+
+    // =========================================
+    // AKTUELLE DATENVERSION EINTRAGEN
+    // =========================================
+
+    checked.schemaVersion = DATA_VERSION;
+
+
+    // =========================================
+    // SPEICHERSTAND IN JSON UMWANDELN
+    // =========================================
+
+    const raw = JSON.stringify(checked);
+
+
+    // =========================================
+    // ERNEUTE KONFLIKTPRÜFUNG
+    // =========================================
+
+    // Während der Sicherung könnte ein anderer
+    // Tab denselben Speicherstand geändert haben.
+
+    if (!sourceUnchanged()) {
+
+      lockStorage(
+
+        'Der Speicherstand wurde während des Speicherns geändert.'
+
+      );
+
+      return false;
+
+    }
+
+
+    // =========================================
+    // NEUEN SPEICHERSTAND SCHREIBEN
     // =========================================
 
     localStorage.setItem(
+
       storageKey,
+
       raw
+
     );
 
 
-    // Den letzten erfolgreich gespeicherten
-    // Zustand aktualisieren.
+    // =========================================
+    // ERFOLGREICHE SPEICHERUNG BESTÄTIGEN
+    // =========================================
 
     lastSnapshot = raw;
 
 
-    // Erst jetzt den aktiven Zustand ersetzen.
+    // Den geprüften Speicherstand übernehmen.
 
     state = checked;
+
+
+    // Eine abgeschlossene Migration darf
+    // nicht erneut durchgeführt werden.
+
+    pendingMigration = null;
+
+
+    // Versionsanzeige aktualisieren.
+
+    showMigrationStatus();
 
 
   } catch (error) {
