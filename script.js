@@ -3618,6 +3618,13 @@ const screens = {
 };
 
 function render() {
+
+  // =========================================
+  // STUDYPRO – MIGRATIONSSTATUS AKTUALISIEREN
+  // =========================================
+
+  showMigrationStatus();
+
     applyDesign();
     // Ausgeblendete Seiten berücksichtigen
 
