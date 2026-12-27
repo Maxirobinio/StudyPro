@@ -632,7 +632,20 @@ progress {
   --purple: #9c400b;
   --pale: #ffeddd;
 }
+[data-color="türkis"] {
+  --purple: #006773;
+  --pale: #d9f6f7;
+}
 
+[data-color="rot"] {
+  --purple: #b42328;
+  --pale: #ffe8e6;
+}
+
+[data-color="gold"] {
+  --purple: #805c00;
+  --pale: #fff3c9;
+}
 
 /* Auswahlmöglichkeiten */
 
