@@ -5700,25 +5700,60 @@ function designScreen() {
         Akzentfarbe
       </strong>
 
-      <div
-        class="row"
-        role="group"
+          <div
+        class="color-button-grid"
+        role="radiogroup"
         aria-labelledby="color-title"
       >
 
-       ${choices('color', [
-  'Violett',
-  'Blau',
-  'Grün',
-  'Rose',
-  'Orange',
-  'Türkis',
-  'Rot',
-  'Gold'
-])}
+        ${[
+          'Violett',
+          'Blau',
+          'Grün',
+          'Rose',
+          'Orange',
+          'Türkis',
+          'Rot',
+          'Gold'
+        ].map(name => {
+
+          const value = name.toLowerCase();
+
+          return `
+            <label
+              class="color-button"
+              data-color="${value}"
+            >
+
+              <input
+                type="radio"
+                name="color"
+                value="${value}"
+                ${current.color === value
+                  ? 'checked'
+                  : ''}
+              >
+
+              <span
+                class="color-button-dot"
+                aria-hidden="true"
+              ></span>
+
+              <span class="color-button-name">
+                ${name}
+              </span>
+
+              <span
+                class="color-button-check"
+                aria-hidden="true"
+              >✓</span>
+
+            </label>
+          `;
+
+        }).join('')}
 
       </div>
-
 
       <strong id="shape-title">
         Ecken
