@@ -2203,135 +2203,582 @@ function controls(type, item) {
   </div>`;
 }
 
+// =========================================
+// STUDYPRO – INTELLIGENTES DASHBOARD
+// =========================================
+
 function dashboard() {
-  const { notes, cards, tasks, grades } = data();
-  const done = tasks.filter(task => task.done).length;
-  const stats = [
-    ['notes', notes.length, 'Lernzettel'],
-    ['cards', cards.length, 'Karteikarten'],
-    ['planner', tasks.length - done, 'Offene Aufgaben'],
-    ['grades', grades.length, 'Noten']
-  ];
 
-   // Sichtbare Übersichtskarten
+  // =========================================
+  // AKTUELLE PROFILDATEN LADEN
+  // =========================================
 
-  const tiles = stats.filter(
-    ([key]) => isVisible(key)
+  const {
+
+    notes,
+    cards,
+    tasks,
+    grades,
+    results
+
+  } = data();
+
+
+  const {
+
+    days,
+    subjects = {}
+
+  } = profile().progress;
+
+
+  // =========================================
+  // DATUM UND PERSÖNLICHE BEGRÜSSUNG
+  // =========================================
+
+  const now = new Date();
+
+  const day = today();
+
+  const hour = now.getHours();
+
+
+  const greeting =
+
+    hour < 5
+      ? 'Hallo'
+
+      : hour < 12
+        ? 'Guten Morgen'
+
+        : hour < 18
+          ? 'Guten Tag'
+
+          : 'Guten Abend';
+
+
+  const date = now.toLocaleDateString(
+
+    'de-DE',
+
+    {
+      dateStyle: 'full'
+    }
+
   );
 
 
-  // Sichtbare Lernwerkzeuge
-
-  const tools = [
-
-    go('Lernassistent', 'assistant'),
-
-    go('Quiz', 'quiz'),
-
-    go('Material teilen', 'share')
-
-  ].join('');
-
-
-   // =========================================
-  // STUDYPRO – MODERNE STARTSEITE
+  // =========================================
+  // OFFENE AUFGABEN ERMITTELN
   // =========================================
 
-
-  // Nächste offene Aufgabe ermitteln
-
-  const nextTask = isVisible('planner') && tasks
+  const open = tasks
 
     .filter(task => !task.done)
 
     .sort((a, b) =>
 
-      (a.date || '9999').localeCompare(
-        b.date || '9999'
+      (a.date || '9999-99-99').localeCompare(
+
+        b.date || '9999-99-99'
+
       )
 
-    )[0];
+    );
 
+
+  // =========================================
+  // ÜBERFÄLLIGE AUFGABEN
+  // =========================================
+
+  const late = open.filter(
+
+    task => task.date && task.date < day
+
+  ).length;
+
+
+  // =========================================
+  // HEUTE FÄLLIGE AUFGABEN
+  // =========================================
+
+  const due = open.filter(
+
+    task => task.date === day
+
+  ).length;
+
+
+  // =========================================
+  // ERLEDIGTE AUFGABEN
+  // =========================================
+
+  const done = tasks.length - open.length;
+
+
+  // =========================================
+  // NÄCHSTE OFFENE AUFGABE
+  // =========================================
+
+  const next =
+
+    isVisible('planner') && open[0];
+
+
+  // =========================================
+  // TATSÄCHLICHEN NOTENDURCHSCHNITT BERECHNEN
+  // =========================================
+
+  const average = grades.length
+
+    ? number(
+
+        grades.reduce(
+
+          (sum, grade) => sum + grade.value,
+
+          0
+
+        ) / grades.length
+
+      )
+
+    : '–';
+
+
+  // =========================================
+  // FACHBEZOGENE LERNFORTSCHRITTE
+  // =========================================
+
+  const scores = Object.values(subjects)
+
+    .filter(subject =>
+
+      subject.goal || subject.xp
+
+    )
+
+    .sort((a, b) =>
+
+      Number(b.goal > b.xp) -
+
+      Number(a.goal > a.xp) ||
+
+      b.xp - a.xp
+
+    );
+
+
+  // Erstes noch nicht erreichtes Fachziel.
+
+  const goal = scores.find(
+
+    subject => subject.goal > subject.xp
+
+  );
+
+
+  // =========================================
+  // LETZTEN QUIZVERSUCH ERMITTELN
+  // =========================================
+
+  const last = isVisible('quiz') &&
+
+    results.reduce(
+
+      (best, result) =>
+
+        !best || result.date > best.date
+
+          ? result
+
+          : best,
+
+      null
+
+    );
+
+
+  // =========================================
+  // INTELLIGENTE LERNEMPFEHLUNG
+  // =========================================
+
+  let advice =
+
+    'Lege ein Fachziel fest, um deinen Fortschritt zu verfolgen.';
+
+
+  let action = '';
+
+
+  // =========================================
+  // PRIORITÄT 1 – OFFENE AUFGABEN
+  // =========================================
+
+  if (next) {
+
+    const reason =
+
+      late
+        ? 'Überfällig'
+
+        : due
+          ? 'Heute fällig'
+
+          : next.date
+            ? 'Nächster Termin'
+
+            : 'Noch ohne Termin';
+
+
+    advice = reason + ' · ' + [
+
+      next.title,
+
+      next.subject,
+
+      next.date && dateLabel(next.date)
+
+    ].filter(Boolean).join(' · ');
+
+
+    action = go(
+
+      'Zum Lernplaner',
+
+      'planner'
+
+    );
+
+  }
+
+
+  // =========================================
+  // PRIORITÄT 2 – QUIZ WIEDERHOLEN
+  // =========================================
+
+  else if (
+
+    last &&
+
+    last.score < last.total
+
+  ) {
+
+    advice =
+
+      'Wiederhole „' +
+
+      last.title +
+
+      '“. Beim letzten Versuch waren ' +
+
+      last.score +
+
+      ' von ' +
+
+      last.total +
+
+      ' Antworten richtig.';
+
+
+    action = go(
+
+      'Quiz auswählen',
+
+      'quiz'
+
+    );
+
+  }
+
+
+  // =========================================
+  // PRIORITÄT 3 – OFFENE FACHZIELE
+  // =========================================
+
+  else if (goal) {
+
+    advice =
+
+      'Lerne weiter für ' +
+
+      goal.name +
+
+      '. Zum Ziel fehlen dir ' +
+
+      (goal.goal - goal.xp) +
+
+      ' XP.';
+
+  }
+
+
+  // =========================================
+  // PRIORITÄT 4 – KARTEIKARTEN WIEDERHOLEN
+  // =========================================
+
+  else if (
+
+    isVisible('cards') && cards.length
+
+  ) {
+
+    advice =
+
+      'Nutze deine gespeicherten Karten für eine kurze Wiederholung.';
+
+
+    action = go(
+
+      'Karten öffnen',
+
+      'cards'
+
+    );
+
+  }
+
+
+  // =========================================
+  // LERNAKTIVITÄTEN EINES TAGES ERMITTELN
+  // =========================================
+
+  function activity(offset) {
+
+    const d = new Date(now);
+
+    d.setDate(
+
+      d.getDate() - offset
+
+    );
+
+
+    const key = d.toLocaleDateString('sv-SE');
+
+
+    return {
+
+      label: dateLabel(key).slice(0, 5),
+
+      n: days[key]?.actions.length || 0
+
+    };
+
+  }
+
+
+  // =========================================
+  // LETZTE SIEBEN TAGE
+  // =========================================
+
+  const week = Array.from(
+
+    { length: 7 },
+
+    (_, i) => activity(6 - i)
+
+  );
+
+
+  const total = week.reduce(
+
+    (sum, entry) => sum + entry.n,
+
+    0
+
+  );
+
+
+  const peak = Math.max(
+
+    dailyGoal,
+
+    ...week.map(entry => entry.n)
+
+  );
+
+
+  // =========================================
+  // AKTUELLE LERNSERIE
+  // =========================================
+
+  let streak = 0;
+
+
+  // Falls heute noch keine Aktivität
+  // stattgefunden hat, gestern beginnen.
+
+  const start = week[6].n ? 0 : 1;
+
+
+  while (activity(start + streak).n) {
+
+    streak++;
+
+  }
+
+
+  // =========================================
+  // PERSONALISIERTE ÜBERSICHTSKARTEN
+  // =========================================
+
+  const tiles = [
+
+    [
+      'notes',
+      notes.length,
+      'Lernzettel'
+    ],
+
+    [
+      'cards',
+      cards.length,
+      'Karteikarten'
+    ],
+
+    [
+      'planner',
+      open.length,
+      'Offene Aufgaben'
+    ],
+
+    [
+      'grades',
+      average,
+      'Notenschnitt · ungewichtet (' +
+        grades.length + ')'
+    ]
+
+  ].filter(
+
+    ([key]) => isVisible(key)
+
+  );
+
+
+  // =========================================
+  // PERSONALISIERTE SCHNELLZUGRIFFE
+  // =========================================
+
+  const quick = [
+
+    [
+      'notes',
+      'Lernzettel erstellen'
+    ],
+
+    [
+      'cards',
+      'Karteikarte erstellen'
+    ],
+
+    [
+      'quiz',
+
+      quiz && !quiz.finished
+
+        ? 'Quiz fortsetzen'
+
+        : 'Beispielquiz starten'
+    ],
+
+    [
+      'planner',
+      'Aufgabe hinzufügen'
+    ],
+
+    [
+      'grades',
+      'Note eintragen'
+    ]
+
+  ]
+
+    .filter(
+
+      ([key]) => isVisible(key)
+
+    )
+
+    .map(([key, label]) =>
+
+      button(
+
+        label,
+
+        `data-quick="${key}"`,
+
+        'secondary'
+
+      )
+
+    )
+
+    .join('')
+
+
+    + go(
+
+      'Lernassistent',
+
+      'assistant'
+
+    )
+
+
+    + go(
+
+      'Material teilen',
+
+      'share'
+
+    );
+
+
+  // =========================================
+  // DASHBOARD DARSTELLEN
+  // =========================================
 
   return `
 
     <div class="home-top">
 
+
       <section class="hero">
 
-
         <small>
-
-          ${new Date().toLocaleDateString(
-            'de-DE',
-            {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long'
-            }
-          )}
-
+          ${date}
         </small>
 
 
         <h2>
 
-          ${profile().name === 'Gast'
-
-            ? 'Willkommen bei StudyPro'
-
-            : 'Hallo, ' + escape(profile().name)}
+          ${greeting},
+          ${escape(profile().name)}!
 
         </h2>
 
 
-        ${nextTask ? `
+        <p>
 
-          <p>
+          <strong>
+            Dein nächster Schritt
+          </strong>
 
-            <strong>
-              ${escape(nextTask.title)}
-            </strong>
+          <br>
 
-            <br>
+          ${escape(advice)}
 
-            ${escape(nextTask.subject)}
-
-            ·
-
-            ${escape(dateLabel(nextTask.date))}
-
-            ${nextTask.date &&
-              nextTask.date < today()
-
-              ? ' · Überfällig'
-
-              : ''}
-
-          </p>
-
-        ` : `
-
-          <p>
-            Was möchtest du heute lernen?
-          </p>
-
-        `}
+        </p>
 
 
         <div class="row">
 
-          ${go(
-            nextTask
-              ? 'Zum Lernplaner'
-              : 'Aufgabe planen',
-            'planner'
-          )}
+          ${action}
 
-          ${go(
-            'Fachziele',
-            'goals'
-          )}
+          ${go('Fachziele', 'goals')}
 
         </div>
 
@@ -2340,23 +2787,33 @@ function dashboard() {
 
       ${dailyPanel()}
 
+
     </div>
+
 
     ${tiles.length ? `
 
       <div class="tiles">
 
-        ${tiles.map(([target, count, label]) => `
+        ${tiles.map(([key, value, label]) => `
 
           <button
-            class="tile"
+
             type="button"
-            data-page="${target}"
+
+            class="tile"
+
+            data-page="${key}"
+
           >
 
-            <strong>${count}</strong>
+            <strong>
+              ${value}
+            </strong>
 
-            <small>${label}</small>
+            <small>
+              ${label}
+            </small>
 
           </button>
 
@@ -2367,45 +2824,239 @@ function dashboard() {
     ` : ''}
 
 
-    ${tools || isVisible('planner') ? `
+    <div class="columns dashboard-grid">
 
-      <div class="columns">
 
-        ${tools ? panel(`
+      ${quick ? panel(`
 
-          <h2>Lernwerkzeuge</h2>
+        <h2>
+          Schnellzugriff
+        </h2>
 
-          <div class="row">
+        <div class="row">
 
-            ${tools}
+          ${quick}
+
+        </div>
+
+      `) : ''}
+
+
+      ${isVisible('planner') ? panel(`
+
+        <h2>
+          Deine Aufgaben
+        </h2>
+
+
+        <div class="row">
+
+          ${pill(late + ' überfällig')}
+
+          ${pill(due + ' heute fällig')}
+
+        </div>
+
+
+        <p>
+
+          ${done} von ${tasks.length}
+          Aufgaben erledigt
+
+        </p>
+
+
+        <progress
+
+          aria-label="Erledigte Aufgaben"
+
+          value="${done}"
+
+          max="${Math.max(1, tasks.length)}"
+
+        ></progress>
+
+
+        ${open.slice(0, 3).map(task => `
+
+          <div class="item">
+
+            <strong>
+
+              ${escape(task.title)}
+
+            </strong>
+
+            <br>
+
+            <small>
+
+              ${escape(
+
+                [
+
+                  task.subject,
+
+                  dateLabel(task.date)
+
+                ]
+
+                  .filter(Boolean)
+
+                  .join(' · ')
+
+              )}
+
+            </small>
 
           </div>
 
-        `) : ''}
+        `).join('')
+
+          || '<p>Keine offenen Aufgaben.</p>'
+
+        }
 
 
-        ${isVisible('planner') ? panel(`
+        ${go('Lernplaner öffnen', 'planner')}
 
-          <h2>Lernfortschritt</h2>
 
-          <p>
-            ${done} von ${tasks.length}
-            Aufgaben erledigt
-          </p>
+      `) : ''}
 
-          <progress
-            aria-label="Erledigte Aufgaben"
-            value="${done}"
-            max="${Math.max(tasks.length, 1)}"
-          ></progress>
 
-        `) : ''}
+      ${panel(`
 
-      </div>
+        <h2>
+          Letzte 7 Tage
+        </h2>
 
-    ` : ''}
+
+        <p>
+
+          ${total} Lernaktivitäten
+
+          ·
+
+          Lernserie: ${streak}
+
+          ${streak === 1 ? 'Tag' : 'Tage'}
+
+        </p>
+
+
+        ${week.map(entry => `
+
+          <div class="activity-day">
+
+            <span>
+              ${entry.label}
+            </span>
+
+
+            <progress
+
+              aria-label="Aktivitäten am ${entry.label}"
+
+              max="${peak}"
+
+              value="${entry.n}"
+
+            ></progress>
+
+
+            <strong>
+              ${entry.n}
+            </strong>
+
+          </div>
+
+        `).join('')}
+
+
+        <small>
+
+          Es zählen Aufgaben und
+          Quizversuche mit XP.
+
+        </small>
+
+      `)}
+
+
+      ${panel(`
+
+        <h2>
+          Meine Fächer
+        </h2>
+
+
+        ${scores.slice(0, 4).map(subject => `
+
+          <div>
+
+            <strong>
+
+              ${escape(subject.name)}
+
+            </strong>
+
+
+            <p>
+
+              ${subject.xp}
+
+              ${subject.goal
+
+                ? 'von ' + subject.goal
+
+                : ''
+
+              }
+
+              XP
+
+            </p>
+
+
+            ${subject.goal ? `
+
+              <progress
+
+                aria-label="${escape(subject.name)}"
+
+                max="${subject.goal}"
+
+                value="${Math.min(
+
+                  subject.goal,
+
+                  subject.xp
+
+                )}"
+
+              ></progress>
+
+            ` : ''}
+
+
+          </div>
+
+        `).join('')
+
+          || '<p>Noch keine Fachpunkte oder Ziele.</p>'
+
+        }
+
+
+        ${go('Alle Fachziele', 'goals')}
+
+      `)}
+
+
+    </div>
 
   `;
+
 }
 
 function noteList() {
@@ -5411,6 +6062,86 @@ document.addEventListener('click', event => {
   if (!control || control.disabled) return;
 
   const target = control.dataset;
+    // =========================================
+  // STUDYPRO – DASHBOARD-SCHNELLZUGRIFFE
+  // =========================================
+
+  if (target.quick && page === 'home') {
+
+    const key = target.quick;
+
+
+    // =======================================
+    // ERLAUBTE LERNBEREICHE ÜBERPRÜFEN
+    // =======================================
+
+    if (
+
+      ![
+        'notes',
+        'cards',
+        'planner',
+        'grades',
+        'quiz'
+      ].includes(key) ||
+
+      !isVisible(key)
+
+    ) {
+
+      return;
+
+    }
+
+
+    // =======================================
+    // NACH DEM SEITENWECHSEL
+    // =======================================
+
+    window.addEventListener('hashchange', () => {
+
+      if (page !== key) return;
+
+
+      // =====================================
+      // QUIZ STARTEN ODER FORTSETZEN
+      // =====================================
+
+      if (key === 'quiz') {
+
+        if (!quiz || quiz.finished) {
+
+          startQuiz('mixed');
+
+        }
+
+
+        $('quiz-stage')
+          ?.querySelector('button:enabled')
+          ?.focus();
+
+      } else {
+
+
+        // ===================================
+        // ERSTES EINGABEFELD FOKUSSIEREN
+        // ===================================
+
+        $('entry-form')
+          ?.querySelector('input, textarea')
+          ?.focus();
+
+      }
+
+    }, { once: true });
+
+
+    // Gewünschten Lernbereich öffnen.
+
+    return navigate(key);
+
+  }
+
   if (target.page) return navigate(target.page);
   if (target.prompt !== undefined) return ask(prompts[Number(target.prompt)][1]);
 
