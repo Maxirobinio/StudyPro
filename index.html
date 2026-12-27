@@ -76,55 +76,380 @@
       </form>
     </div>
 
-    <form id="account-form" hidden>
+      <!-- =========================================
+         STUDYPRO – ANMELDUNG UND REGISTRIERUNG
+         ========================================= -->
+
+    <form
+      id="account-form"
+      class="stack"
+      hidden
+    >
+
+      <!-- E-Mail-Adresse -->
+
       <label>
+
         E-Mail-Adresse
+
         <input
           id="account-email"
           type="email"
           autocomplete="username"
           required
         >
+
       </label>
 
+
+      <!-- Passwort -->
+
       <label>
+
         Passwort
+
         <input
           id="account-password"
           type="password"
           autocomplete="current-password"
           required
         >
+
       </label>
-      <label class="check" for="account-remember">
-  <input
-    type="checkbox"
-    id="account-remember"
-  >
 
-  <span>Angemeldet bleiben</span>
-</label>
 
-      <button id="account-submit" class="button" type="submit">
+      <!-- Passwort anzeigen -->
+
+      <label class="check">
+
+        <input
+          id="show-login"
+          type="checkbox"
+        >
+
+        Passwort anzeigen
+
+      </label>
+
+
+      <!-- Anmeldung speichern -->
+
+      <label class="check">
+
+        <input
+          id="account-remember"
+          type="checkbox"
+        >
+
+        Angemeldet bleiben
+
+      </label>
+
+
+      <small>
+
+        Auf gemeinsam genutzten Geräten
+        ausgeschaltet lassen.
+
+        Gespeicherte Lernstände bleiben auch
+        nach dem Abmelden im Browser.
+
+      </small>
+
+
+      <!-- Hauptaktion -->
+
+      <button
+        id="account-submit"
+        class="button"
+        type="submit"
+      >
+
         Anmelden
+
       </button>
+
+
+      <!-- Weitere Kontoaktionen -->
 
       <div class="row">
-        <button id="account-mode" class="button quiet" type="button">
+
+        <button
+          id="account-mode"
+          class="button quiet"
+          type="button"
+        >
+
           Neues Konto erstellen
+
         </button>
 
-        <button id="account-reset" class="button quiet" type="button">
+
+        <button
+          id="account-reset"
+          class="button quiet"
+          type="button"
+        >
+
           Passwort vergessen
+
         </button>
+
       </div>
+
     </form>
 
-    <section id="account-session" class="stack" hidden>
-      <p>Angemeldet als <strong id="account-address"></strong></p>
-      <button id="account-logout" class="button secondary" type="button">
+
+    <!-- =========================================
+         STUDYPRO – ANGEMELDETES BENUTZERKONTO
+         ========================================= -->
+
+    <section
+      id="account-session"
+      class="stack"
+      hidden
+    >
+
+
+      <!-- Kontoinformationen -->
+
+      <div class="account-card">
+
+        <small>
+
+          Angemeldet als
+
+        </small>
+
+
+        <strong id="account-address"></strong>
+
+
+        <!-- Verifizierungsstatus -->
+
+        <p id="mail-status"></p>
+
+
+        <div class="row">
+
+          <button
+            type="button"
+            class="button secondary"
+            id="send-mail"
+          >
+
+            Bestätigungslink senden
+
+          </button>
+
+
+          <button
+            type="button"
+            class="button quiet"
+            id="check-mail"
+          >
+
+            Status prüfen
+
+          </button>
+
+        </div>
+
+      </div>
+
+
+      <!-- =========================================
+           KONTO UND SICHERHEIT
+           ========================================= -->
+
+      <details id="security">
+
+        <summary>
+
+          Konto und Sicherheit
+
+        </summary>
+
+
+        <form
+          id="security-form"
+          class="stack"
+        >
+
+
+          <!-- Sicherheitsaktion auswählen -->
+
+          <label>
+
+            Aktion
+
+            <select id="operation">
+
+              <option value="password">
+
+                Passwort ändern
+
+              </option>
+
+
+              <option value="email">
+
+                E-Mail-Adresse ändern
+
+              </option>
+
+
+              <option value="delete">
+
+                Konto löschen
+
+              </option>
+
+            </select>
+
+          </label>
+
+
+          <!-- Aktuelles Passwort -->
+
+          <label>
+
+            Aktuelles Passwort
+
+            <input
+              id="current-pass"
+              type="password"
+              autocomplete="current-password"
+              required
+            >
+
+          </label>
+
+
+          <!-- Neues Passwort -->
+
+          <label id="password-row">
+
+            Neues Passwort · mindestens 8 Zeichen
+
+            <input
+              id="new-pass"
+              type="password"
+              minlength="8"
+              autocomplete="new-password"
+              required
+            >
+
+          </label>
+
+
+          <!-- Neue E-Mail-Adresse -->
+
+          <label
+            id="email-row"
+            hidden
+          >
+
+            Neue E-Mail-Adresse
+
+            <input
+              id="new-email"
+              type="email"
+              autocomplete="email"
+              required
+              disabled
+            >
+
+          </label>
+
+
+          <!-- Passwörter anzeigen -->
+
+          <label class="check">
+
+            <input
+              id="show-security"
+              type="checkbox"
+            >
+
+            Passwörter anzeigen
+
+          </label>
+
+
+          <!-- =========================================
+               KONTO LÖSCHEN
+               ========================================= -->
+
+          <div
+            id="delete-row"
+            hidden
+          >
+
+            <p>
+
+              Alle Lernprofile dieses Kontos
+              in der Cloud und in diesem Browser
+              werden gelöscht.
+
+              Andere Geräte und exportierte
+              Dateien bleiben separat gespeichert.
+
+              Sichere deine Daten vorher unter
+              „Teilen &amp; Sichern“.
+
+            </p>
+
+
+            <label>
+
+              Zur Bestätigung LÖSCHEN eingeben
+
+              <input
+                id="delete-word"
+                autocomplete="off"
+                required
+                disabled
+              >
+
+            </label>
+
+          </div>
+
+
+          <!-- Aktion bestätigen -->
+
+          <button
+            id="apply-security"
+            type="submit"
+            class="button"
+          >
+
+            Passwort ändern
+
+          </button>
+
+
+        </form>
+
+      </details>
+
+
+      <!-- =========================================
+           ABMELDUNG
+           ========================================= -->
+
+      <button
+        id="account-logout"
+        class="button secondary"
+        type="button"
+      >
+
         Abmelden
+
       </button>
+
+
     </section>
 
     <p id="account-message" role="status" aria-live="polite"></p>
