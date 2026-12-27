@@ -6610,6 +6610,684 @@ function deckButtons() {
 // =========================================
 // KARTEIKARTEN AUFLISTEN
 // =========================================
+// =========================================
+// STUDYPRO – PROFESSIONELLE STAPELVERWALTUNG
+// SCHRITT 20.5
+// =========================================
+
+// =========================================
+// 1. MENÜ DER STAPELVERWALTUNG
+// =========================================
+
+function deckTools() {
+
+  // Einheitliche Verwaltungsbuttons
+
+  const part = key => button(
+
+    key,
+
+    'data-pack="' + key + '"'
+
+  );
+
+  return `
+
+    <details id="pack-tools">
+
+      <summary>
+
+        Stapel verwalten
+
+      </summary>
+
+      <p>
+
+        Wähle oben ein Set.
+
+        Umbenennen und Export betreffen das
+        ganze Set, auch bei aktiver Suche.
+
+      </p>
+
+      <div class="row">
+
+        ${part('Umbenennen')}
+
+        ${part('Exportieren')}
+
+        ${part('Teilen')}
+
+        ${isVisible('share')
+
+          ? part('JSON importieren')
+
+          : ''}
+
+      </div>
+
+      <small>
+
+        Export und Teilen enthalten die Karten
+        mit Fach und Sprache, ohne Lernfortschritt.
+
+      </small>
+
+    </details>
+
+  `;
+
+}
+// =========================================
+// 2. AKTIONEN DER STAPELVERWALTUNG
+// =========================================
+
+$('view').addEventListener('click', async e => {
+
+  // Angeklickten Button ermitteln
+
+  const btn = e.target.closest(
+
+    'button[data-pack]'
+
+  );
+
+  if (!btn || page !== 'cards') return;
+
+  const op = btn.dataset.pack;
+
+  // =========================================
+  // 3. STAPEL IMPORTIEREN
+  // =========================================
+
+  if (op === 'JSON importieren') {
+
+    const f = $('entry-form').elements;
+
+    // Offene Eingaben schützen
+
+    if (
+
+      (
+
+        edit ||
+
+        f.front.value ||
+
+        f.back.value
+
+      ) &&
+
+      !confirm(
+
+        'Ungespeicherte Eingaben verwerfen und zum Import wechseln?'
+
+      )
+
+    ) {
+
+      return;
+
+    }
+
+    // Bestehende geprüfte Importfunktion öffnen
+
+    if (isVisible('share')) {
+
+      navigate('share');
+
+    }
+
+    return;
+
+  }
+
+  // =========================================
+  // 4. EINZELNE KARTE ERMITTELN
+  // =========================================
+
+  const one = data().cards.find(
+
+    c => c.id === btn.dataset.cardId
+
+  );
+
+  // =========================================
+  // 5. VOLLSTÄNDIGEN STAPEL ERMITTELN
+  // =========================================
+
+  const rows = one
+
+    ? [one]
+
+    : data().cards.filter(
+
+        c => deckKey(c) === selectedDeck
+
+      );
+
+  // Prüfen, ob ein Stapel ausgewählt wurde
+
+  if (
+
+    !rows.length ||
+
+    (
+
+      btn.dataset.cardId &&
+
+      !one
+
+    )
+
+  ) {
+
+    return announce(
+
+      'Bitte zuerst ein einzelnes Set auswählen.'
+
+    );
+
+  }
+
+  const first = rows[0];
+
+  const label =
+
+    first.subject +
+
+    ' · ' +
+
+    (first.deck || 'Ohne Set');
+    // =========================================
+  // 6. STAPEL EXPORTIEREN UND TEILEN
+  // =========================================
+
+  if (
+
+    op === 'Exportieren' ||
+
+    op === 'Teilen'
+
+  ) {
+
+    // Sicherheitsabfrage
+
+    if (!confirm(
+
+      label +
+
+      ' mit ' +
+
+      rows.length +
+
+      ' Karten weitergeben?'
+
+    )) {
+
+      return;
+
+    }
+
+    // Nur benötigte Lerninhalte übernehmen
+
+    const entries = {
+
+      notes: [],
+
+      quizzes: [],
+
+      cards: rows.map(
+
+        c => cleanEntry('cards', c)
+
+      )
+
+    };
+
+    // =========================================
+    // 7. NATIVES TEILEN-MENÜ
+    // =========================================
+
+    if (op === 'Teilen') {
+
+      try {
+
+        // StudyPro-kompatible Datei erstellen
+
+        const payload = {
+
+          app: 'StudyPro',
+
+          version: 2,
+
+          kind: 'materials',
+
+          createdAt: new Date().toISOString(),
+
+          data: entries
+
+        };
+
+        // JSON-Datei vorbereiten
+
+        const file = new File(
+
+          [JSON.stringify(payload)],
+
+          'studypro-set.json',
+
+          {
+
+            type: 'application/json'
+
+          }
+
+        );
+
+        // Prüfen, ob das Gerät Dateien teilen kann
+
+        if (
+
+          navigator.canShare?.({
+
+            files: [file]
+
+          })
+
+        ) {
+
+          await navigator.share({
+
+            files: [file],
+
+            title: label
+
+          });
+
+          return;
+
+        }
+
+      } catch (error) {
+
+        // Benutzer hat den Vorgang abgebrochen
+
+        if (error.name === 'AbortError') {
+
+          return;
+
+        }
+
+        return announce(
+
+          'Teilen fehlgeschlagen. Nutze Exportieren.'
+
+        );
+
+      }
+
+    }
+
+    // =========================================
+    // 8. BESTEHENDE DOWNLOADFUNKTION
+    // =========================================
+
+    return download(
+
+      'materials',
+
+      entries
+
+    );
+
+  }
+    // =========================================
+  // 9. LAUFENDE BEARBEITUNG SCHÜTZEN
+  // =========================================
+
+  if (edit?.type === 'cards') {
+
+    return announce(
+
+      'Bitte die Bearbeitung zuerst abschließen.'
+
+    );
+
+  }
+
+  const copy = op === 'Duplizieren';
+
+  const rename = op === 'Umbenennen';
+
+  if (!rename && !one) return;
+
+  // Aktuellen Speicherzustand merken
+
+  const snapshot = state;
+
+  // =========================================
+  // 10. DIALOGFENSTER ERSTELLEN
+  // =========================================
+
+  const d = document.createElement('dialog');
+
+  d.className = 'study-dialog';
+
+  d.setAttribute(
+
+    'aria-label',
+
+    op
+
+  );
+
+  d.innerHTML = `
+
+    <form class="stack">
+
+      <h2>
+
+        ${escape(op)}
+
+      </h2>
+
+      <p>
+
+        ${escape(label)}
+
+        ·
+
+        ${rename
+
+          ? rows.length + ' Karten'
+
+          : escape(first.front)}
+
+      </p>
+
+      ${input(
+
+        'Zielset im selben Fach',
+
+        'targetDeck',
+
+        first.deck || '',
+
+        'list="deck-names" maxlength="80"'
+
+      )}
+
+      <small>
+
+        Neuer Name erstellt ein Set.
+
+        Leer bedeutet „Ohne Set“.
+
+      </small>
+
+      <small role="alert"></small>
+
+      <div class="row">
+
+        ${submit('Speichern')}
+
+        ${button(
+
+          'Abbrechen',
+
+          'data-cancel-pack'
+
+        )}
+
+      </div>
+
+    </form>
+
+  `;
+
+  // Dialog zur Oberfläche hinzufügen
+
+  $('view').append(d);
+
+  // Dialog nach dem Schließen entfernen
+
+  d.onclose = () => d.remove();
+
+  // Abbrechen
+
+  d.querySelector(
+
+    '[data-cancel-pack]'
+
+  ).onclick = () => d.close();
+
+  // =========================================
+  // 11. EINGABEN VERARBEITEN
+  // =========================================
+
+  d.querySelector('form').onsubmit = event => {
+
+    event.preventDefault();
+
+    event.stopPropagation();
+
+    // Prüfen, ob das Profil oder die Ansicht
+    // zwischenzeitlich geändert wurde
+
+    if (
+
+      !d.isConnected ||
+
+      snapshot !== state ||
+
+      page !== 'cards'
+
+    ) {
+
+      return d.close();
+
+    }
+
+    // Neuen Stapelnamen auslesen
+
+    const raw =
+
+      event.target.elements.targetDeck.value.trim();
+
+    const deck = raw === 'Ohne Set'
+
+      ? ''
+
+      : raw;
+
+    // Eindeutigen Stapelschlüssel erstellen
+
+    const key = deckKey({
+
+      subject: first.subject,
+
+      deck
+
+    });
+
+    const error = d.querySelector(
+
+      '[role=alert]'
+
+    );
+
+    // =========================================
+    // 12. UNVERÄNDERTE NAMEN ERKENNEN
+    // =========================================
+
+    if (
+
+      !copy &&
+
+      key === deckKey(first)
+
+    ) {
+
+      error.textContent =
+
+        'Wähle einen anderen Namen.';
+
+      return;
+
+    }
+
+    // =========================================
+    // 13. UNBEABSICHTIGTES ZUSAMMENFÜHREN
+    //     VON STAPELN VERHINDERN
+    // =========================================
+
+    if (
+
+      rename &&
+
+      data().cards.some(
+
+        c => deckKey(c) === key
+
+      )
+
+    ) {
+
+      error.textContent =
+
+        'Dieses Set existiert bereits. Wähle einen freien Namen.';
+
+      return;
+
+    }
+
+    // Betroffene Karten-IDs sammeln
+
+    const ids = new Set(
+
+      rows.map(c => c.id)
+
+    );
+
+    // =========================================
+    // 14. ÄNDERUNGEN SPEICHERN
+    // =========================================
+
+    if (!save(
+
+      (_, p) => {
+
+        const cards = p.data.cards;
+
+        // =====================================
+        // KARTE DUPLIZIEREN
+        // =====================================
+
+        if (copy) {
+
+          const clone = {
+
+            ...first,
+
+            id: id(),
+
+            deck
+
+          };
+
+          // Kopie beginnt ohne Lernfortschritt
+
+          delete clone.review;
+
+          // Kopie hinzufügen
+
+          cards.unshift(clone);
+
+        } else {
+
+          // ===================================
+          // KARTE VERSCHIEBEN ODER
+          // STAPEL UMBENENNEN
+          // ===================================
+
+          for (const c of cards) {
+
+            if (ids.has(c.id)) {
+
+              c.deck = deck;
+
+            }
+
+          }
+
+        }
+
+      },
+
+      'Stapel aktualisiert.'
+
+    )) {
+
+      error.textContent =
+
+        'Speichern fehlgeschlagen. Bitte Speicherhinweis beachten.';
+
+      return;
+
+    }
+
+    // =========================================
+    // 15. OBERFLÄCHE AKTUALISIEREN
+    // =========================================
+
+    d.close();
+
+    // Zielstapel auswählen
+
+    selectedDeck = key;
+
+    // Alte Suche zurücksetzen
+
+    cardQuery = $('card-query').value = '';
+
+    // Stapelbuttons aktualisieren
+
+    $('deck-list').innerHTML = deckButtons();
+
+    // Stapelvorschläge aktualisieren
+
+    $('deck-names').innerHTML = [
+
+      ...new Set(
+
+        data().cards
+
+          .map(c => c.deck)
+
+          .filter(Boolean)
+
+      )
+
+    ].map(
+
+      n => option(n, n)
+
+    ).join('');
+
+    // Kartenansicht aktualisieren
+
+    refreshCards();
+
+  };
+
+  // =========================================
+  // 16. DIALOG ÖFFNEN
+  // =========================================
+
+  d.showModal();
+
+});
 
 function libraryList() {
 
@@ -6650,7 +7328,27 @@ function libraryList() {
         </div>
 
         ${controls('cards', item)}
+        <div class="row">
 
+          ${button(
+
+            'Duplizieren',
+
+            `data-pack="Duplizieren"
+             data-card-id="${escape(item.id)}"`
+
+          )}
+
+          ${button(
+
+            'Verschieben',
+
+            `data-pack="Verschieben"
+             data-card-id="${escape(item.id)}"`
+
+          )}
+
+        </div>
       </article>
 
     `).join('')
