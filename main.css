@@ -3618,3 +3618,256 @@ html[data-theme="dark"] {
   }
 
 }
+/* =========================================
+   STUDYPRO – ERWEITERTE PERSONALISIERUNG
+   ========================================= */
+
+
+/* =========================================
+   EINSTELLUNGSGRUPPEN
+   ========================================= */
+
+.access-group {
+
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+
+}
+
+
+.access-group legend {
+
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 700;
+
+}
+
+
+#design-options .design-choice {
+
+  overflow-wrap: anywhere;
+
+}
+
+
+#design-options .design-choice input {
+
+  flex: none;
+
+}
+
+
+/* =========================================
+   VERBESSERTE TASTATURBEDIENUNG
+   ========================================= */
+
+#design-options .design-choice:has(:focus-visible),
+#design-options .color-button:has(:focus-visible) {
+
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+
+}
+
+
+/* =========================================
+   SCHRIFTGRÖSSEN
+   ========================================= */
+
+/* Standard – normalerweise 16 Pixel */
+
+html[data-size="standard"] {
+
+  font-size: 100%;
+
+}
+
+
+/* Klein – normalerweise 15 Pixel */
+
+html[data-size="klein"] {
+
+  font-size: 93.75%;
+
+}
+
+
+/* Groß – normalerweise 18 Pixel */
+
+html[data-size="groß"] {
+
+  font-size: 112.5%;
+
+}
+
+
+/* Sehr groß – normalerweise 20 Pixel */
+
+html[data-size="sehr groß"] {
+
+  font-size: 125%;
+
+}
+
+
+/* Farbbuttons ebenfalls skalieren */
+
+#design-options .color-button {
+
+  font-size: .9375rem;
+
+}
+
+
+/* =========================================
+   KOMPAKTE ANSICHT
+   ========================================= */
+
+html[data-density="kompakt"] {
+
+  --space: 8px;
+  --pad: 12px;
+
+}
+
+
+/* =========================================
+   KOMFORTABLE ANSICHT
+   ========================================= */
+
+html[data-density="komfortabel"] {
+
+  --space: 20px;
+  --pad: 24px;
+
+}
+
+
+/* Abstände zwischen Elementen */
+
+html[data-density]:not(
+  [data-density="standard"]
+)
+:is(
+  .stack,
+  .columns,
+  .tiles
+) {
+
+  gap: var(--space, 12px);
+
+}
+
+
+/* Innenabstände der Karten */
+
+html[data-density]:not(
+  [data-density="standard"]
+)
+:is(
+  .panel,
+  .item,
+  .tile
+) {
+
+  padding: min(var(--pad), 5vw);
+
+}
+
+
+/* =========================================
+   ERHÖHTER KONTRAST – HELLMODUS
+   ========================================= */
+
+html[data-contrast="erhöht"] {
+
+  --background: white;
+  --surface: white;
+
+  --text: #101020;
+  --muted: #252536;
+  --line: #44445a;
+
+}
+
+
+/* =========================================
+   ERHÖHTER KONTRAST – DUNKELMODUS
+   ========================================= */
+
+html[data-theme="dark"][data-contrast="erhöht"] {
+
+  --background: black;
+  --surface: #0c0c14;
+
+  --text: white;
+  --muted: #eeeefa;
+  --line: #bfc5dc;
+
+}
+
+
+/* =========================================
+   DEUTLICHERE EINGABEFELDER
+   ========================================= */
+
+html[data-contrast="erhöht"]
+:is(
+  input,
+  textarea,
+  select,
+  .design-choice
+) {
+
+  border-color: var(--line);
+
+}
+
+
+/* =========================================
+   SICHTBARE FOKUSMARKIERUNG
+   ========================================= */
+
+html[data-contrast="erhöht"] :focus-visible {
+
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+
+}
+
+
+/* =========================================
+   REDUZIERTE ANIMATIONEN
+   ========================================= */
+
+html[data-motion="reduziert"] *,
+html[data-motion="reduziert"] *::before,
+html[data-motion="reduziert"] *::after {
+
+  transition: none !important;
+  animation: none !important;
+  scroll-behavior: auto !important;
+
+}
+
+
+/* Bewegungen einzelner Bedienelemente
+   ebenfalls deaktivieren */
+
+html[data-motion="reduziert"]
+:is(
+  .tile,
+  .button,
+  .nav-button,
+  .avatar,
+  .color-button,
+  button[data-letter],
+  #library-list .item
+) {
+
+  transform: none !important;
+
+}
