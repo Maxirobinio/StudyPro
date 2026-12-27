@@ -4905,7 +4905,168 @@ function filteredCards() {
 // =========================================
 // 1. LERNFORTSCHRITT AUSLESEN
 // =========================================
+// =========================================
+// STUDYPRO – INTELLIGENTE LERNMODI
+// SCHRITT 20.4
+// =========================================
 
+// =========================================
+// 1. ZENTRALE KARTEIKARTENBEWERTUNG
+// =========================================
+
+function gradeCard(card, grade, now = Date.now()) {
+
+  // Nur gültige Bewertungen zulassen
+
+  if (![0, 1, 2, 3].includes(grade)) {
+    return false;
+  }
+
+  // Bisherigen Lernfortschritt laden
+
+  const r = reviewOf(card);
+
+  // Bisheriges Intervall in Tagen
+
+  const days = Math.min(
+
+    365,
+
+    r.minutes / 1440
+
+  );
+
+  // Überfälligkeit berücksichtigen
+
+  const late = Math.min(
+
+    days,
+
+    Math.max(
+
+      0,
+
+      now - r.due
+
+    ) / 86400000
+
+  );
+
+  // =========================================
+  // 2. NEUES INTERVALL BERECHNEN
+  // =========================================
+
+  const minutes = grade === 0
+
+    ? 10
+
+    : 1440 * Math.min(
+
+        365,
+
+        Math.max(
+
+          [0, 1, 3, 7][grade],
+
+          Math.round(
+
+            (days + late / 4) *
+
+            [0, 1.2, 2, 3][grade]
+
+          )
+
+        )
+
+      );
+
+  // =========================================
+  // 3. LERNFORTSCHRITT SPEICHERN
+  // =========================================
+
+  return save(
+
+    (_, p) => {
+
+      const row = p.data.cards.find(
+
+        x => x.id === card.id
+
+      );
+
+      if (!row) throw Error();
+
+      // Richtige Antworten
+
+      const right =
+
+        r.right + Number(grade > 0);
+
+      // Falsche Antworten
+
+      const wrong =
+
+        r.wrong + Number(grade === 0);
+
+      row.review = {
+
+        right,
+
+        wrong,
+
+        // Gesamtanzahl der Wiederholungen
+
+        count: right + wrong,
+
+        // Letzte Wiederholung
+
+        last: now,
+
+        // Erster Lerntag der Karte
+
+        firstDay: r.last
+
+          ? r.firstDay || ''
+
+          : today(),
+
+        // Nächste Wiederholung
+
+        due: now + minutes * 60000,
+
+        // Intervall
+
+        minutes,
+
+        // Schwierigkeitsgrad
+
+        difficulty: 3 - grade,
+
+        // Lernphase
+
+        status: grade === 0
+
+          ? 'relearning'
+
+          : minutes >= 10080
+
+            ? 'review'
+
+            : 'learning'
+
+      };
+
+    },
+
+    'Bewertung gespeichert.',
+
+    // Einmalige XP-Vergabe pro Karte und Tag
+
+    'card:' + card.id
+
+  );
+
+}
 function reviewOf(card) {
   const r = card.review;
 
@@ -5080,139 +5241,17 @@ $('view').addEventListener('click', e => {
       return;
     }
 
-    const grade = Number(mode);
-
-    const r = reviewOf(card);
-
-    // =========================================
-    // 5. BISHERIGES INTERVALL
+     // =========================================
+    // GEMEINSAME BEWERTUNGSFUNKTION
     // =========================================
 
-    const days = Math.min(
-      365,
-      r.minutes / 1440
-    );
+    if (!gradeCard(
 
-    // =========================================
-    // 6. ÜBERFÄLLIGKEIT BERÜCKSICHTIGEN
-    // =========================================
+      card,
 
-    const delay = Math.min(
-      days,
+      Number(mode),
 
-      Math.max(
-        0,
-        now - r.due
-      ) / 86400000
-    );
-
-    // =========================================
-    // 7. SCHWIERIGKEITSFAKTOREN
-    // =========================================
-
-    const factor = [
-
-      0,    // Falsch
-
-      1.2,  // Schwer
-
-      2,    // Gut
-
-      3     // Einfach
-
-    ][grade];
-
-    // =========================================
-    // 8. NEUES INTERVALL BERECHNEN
-    // =========================================
-
-    const minutes = grade === 0
-
-      ? 10
-
-      : 1440 * Math.min(
-
-          365,
-
-          Math.max(
-
-            [0, 1, 3, 7][grade],
-
-            Math.round(
-              (days + delay / 4) * factor
-            )
-
-          )
-
-        );
-
-    // =========================================
-    // 9. LERNFORTSCHRITT SPEICHERN
-    // =========================================
-
-    if (!save(
-
-      (_, p) => {
-
-        const row = p.data.cards.find(
-          x => x.id === card.id
-        );
-
-        if (!row) throw Error();
-
-        const right =
-          r.right + Number(grade > 0);
-
-        const wrong =
-          r.wrong + Number(grade === 0);
-
-        row.review = {
-
-          // Richtige Antworten
-
-          right,
-
-          // Falsche Antworten
-
-          wrong,
-
-          // Gesamtanzahl der Wiederholungen
-
-          count: right + wrong,
-
-          // Letzte Wiederholung
-
-          last: now,
-
-          // Nächste Wiederholung
-
-          due: now + minutes * 60000,
-
-          // Aktuelles Intervall in Minuten
-
-          minutes,
-
-          // Schwierigkeitsgrad
-
-          difficulty: 3 - grade,
-
-          // Lernphase
-
-          status: grade === 0
-
-            ? 'relearning'
-
-            : minutes >= 10080
-
-              ? 'review'
-
-              : 'learning'
-
-        };
-
-      },
-
-      'Bewertung gespeichert.'
+      now
 
     )) return;
 
@@ -5855,7 +5894,15 @@ function cardsScreen() {
         ${panel(`
 
           <h2>Auswahl üben</h2>
+          ${button(
 
+            'Kartenrunde starten',
+
+            'id="start-round"',
+
+            'secondary'
+
+          )}
           <div
             class="stack"
             id="card-stage"
@@ -10083,7 +10130,19 @@ function subjectKey(name) {
 function addSubjectXP(active, activity) {
 
   let name;
+  // =========================================
+  // STUDYPRO – KARTEIKARTEN-XP
+  // =========================================
 
+  if (activity.startsWith('card:')) {
+
+    name = active.data.cards.find(
+
+      card => card.id === activity.slice(5)
+
+    )?.subject;
+
+  }
   // Aufgaben auswerten
 
   if (activity.startsWith('task:')) {
