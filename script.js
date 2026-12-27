@@ -5821,7 +5821,8 @@ $('view').addEventListener('change', event => {
 
   }, 'Design gespeichert.')) {
 
-    applyDesign();
+       applyDesign();
+    updateColorPreview();
 
   } else {
 
