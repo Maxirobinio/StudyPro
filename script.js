@@ -3075,45 +3075,1680 @@ function dashboard() {
 
 }
 
+// =========================================
+// STUDYPRO – PROFESSIONELLER LERNZETTEL-EDITOR
+// =========================================
+
+// =========================================
+// 1. TEXTFORMATIERUNG
+// =========================================
+
+function noteInline(raw) {
+  const tags = {
+    '**': 'strong',
+    '*': 'em',
+    '++': 'u',
+    '~~': 's',
+    '==': 'mark',
+    '`': 'code',
+    '^^': 'sup',
+    ',,': 'sub',
+    '$$': 'var'
+  };
+
+  const token = /(\*\*|\+\+|~~|==|`|\^\^|,,|\$\$|\*)(.{1,600}?)\1|\[(rot|blau|grün|violett)\](.{1,600}?)\[\/\]|\[([^\]]{1,160})\]\((https?:\/\/[^\s()]{1,1200})\)/gu;
+
+  let html = '';
+  let start = 0;
+
+  for (const m of raw.matchAll(token)) {
+    html += escape(raw.slice(start, m.index));
+
+    start = m.index + m[0].length;
+
+    if (m[1]) {
+      const tag = tags[m[1]];
+
+      html +=
+        `<${tag}>${escape(m[2])}</${tag}>`;
+
+    } else if (m[3]) {
+      html += `
+        <span class="ink-${m[3]}">
+          ${escape(m[4])}
+        </span>
+      `;
+
+    } else {
+      try {
+        const url = new URL(m[6]);
+
+        if (!['https:', 'http:'].includes(url.protocol)) {
+          throw Error();
+        }
+
+        html += `
+          <a
+            href="${escape(url.href)}"
+            target="_blank"
+            rel="noopener noreferrer"
+          >${escape(m[5])}</a>
+        `;
+
+      } catch {
+        html += escape(m[0]);
+      }
+    }
+  }
+
+  return html + escape(raw.slice(start));
+}
+
+// =========================================
+// 2. BILDER VALIDIEREN
+// =========================================
+
+function notePhoto(photo) {
+  return (
+    typeof photo === 'string' &&
+    photo.length <= 64000 &&
+    /^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/.test(photo)
+  ) ? photo : '';
+}
+
+// =========================================
+// 3. LERNZETTEL DARSTELLEN
+// =========================================
+
+function noteHTML(note) {
+  const img = notePhoto(note.photo);
+
+  const image = img
+    ? `<img
+        class="note-photo"
+        src="${img}"
+        alt="${escape(note.alt || 'Abbildung')}"
+      >`
+    : '';
+
+  if (note.format !== 'study1') {
+    return image +
+      `<p class="pre">${escape(note.body)}</p>`;
+  }
+
+  const lines = note.body.split(/\r?\n/);
+
+  let html = '';
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    // Codeblöcke
+
+    if (line.startsWith('```')) {
+      const code = [];
+
+      while (
+        ++i < lines.length &&
+        !lines[i].startsWith('```')
+      ) {
+        code.push(lines[i]);
+      }
+
+      html +=
+        '<pre><code>' +
+        escape(code.join('\n')) +
+        '</code></pre>';
+
+    // Tabellen
+
+    } else if (/^\|.*\|$/.test(line)) {
+      let rows = '';
+
+      for (
+        let n = 0;
+        i < lines.length &&
+        /^\|.*\|$/.test(lines[i]);
+        n++, i++
+      ) {
+        const cell = n ? 'td' : 'th';
+
+        rows += '<tr>' +
+          lines[i]
+            .slice(1, -1)
+            .split('|')
+            .map(c =>
+              `<${cell}>${noteInline(c.trim())}</${cell}>`
+            )
+            .join('') +
+          '</tr>';
+      }
+
+      i--;
+
+      html +=
+        '<div class="paper-table"><table>' +
+        rows +
+        '</table></div>';
+
+    // Aufzählungen und Checklisten
+
+    } else if (/^(- |\d+\. )/.test(line)) {
+      const ol = /^\d/.test(line);
+
+      const tag = ol ? 'ol' : 'ul';
+
+      const rx = ol ? /^\d+\. / : /^- /;
+
+      html += '<' + tag + '>';
+
+      while (
+        i < lines.length &&
+        rx.test(lines[i])
+      ) {
+        const entry = lines[i++]
+          .replace(rx, '')
+          .replace(
+            /^\[([ xX])\] /,
+            (_, x) => x === ' ' ? '☐ ' : '☑ '
+          );
+
+        html +=
+          '<li>' +
+          noteInline(entry) +
+          '</li>';
+      }
+
+      i--;
+
+      html += '</' + tag + '>';
+
+    // Überschriften
+
+    } else if (/^#{1,3} /.test(line)) {
+      const h = line.indexOf(' ') + 2;
+
+      html +=
+        `<h${h}>${noteInline(line.slice(h - 1))}</h${h}>`;
+
+    // Trennlinie
+
+    } else if (line === '---') {
+      html += '<hr>';
+
+    // Zitate
+
+    } else if (line.startsWith('> ')) {
+      html +=
+        '<blockquote>' +
+        noteInline(line.slice(2)) +
+        '</blockquote>';
+
+    // Normaler Text
+
+    } else {
+      html +=
+        '<p>' +
+        (noteInline(line) || '<br>') +
+        '</p>';
+    }
+  }
+
+  return image +
+    '<div class="paper">' +
+    html +
+    '</div>';
+}
+// =========================================
+// 4. LERNZETTELLISTE
+// =========================================
+
 function noteList() {
-  const query = search.trim().toLowerCase();
-  return data().notes.filter(note =>
-    [note.title, note.subject, note.body].join(' ').toLowerCase().includes(query)
-  ).map(note => `
-    <article class="item stack">
-      <div>${pill(note.subject)}<h3>${escape(note.title)}</h3></div>
-      <p class="pre">${escape(note.body)}</p>
-      <div class="row">${controls('notes', note)}
-      ${isVisible('assistant')
+  const q = search.trim().toLowerCase();
 
-  ? button(
-      'Im Assistenten nutzen',
-      `data-action="use-note" data-id="${escape(note.id)}"`,
-      'secondary'
+  const list = data().notes
+    .filter(n =>
+      [
+        n.title,
+        n.subject,
+        n.body,
+        n.tags,
+        n.topic
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(q)
     )
+    .sort(
+      (a, b) =>
+        Number(!!b.star) - Number(!!a.star)
+    );
 
-  : ''
+  return list.map(n => `
+    <article class="item stack">
 
-}
+      <div>
+        ${pill(n.subject)}
+
+        <strong>
+          ${n.star ? '★ ' : ''}
+          ${escape(n.title)}
+        </strong>
       </div>
+
+      <small>
+        ${escape(
+          [
+            n.topic,
+            n.tags,
+            n.updated && dateLabel(n.updated)
+          ].filter(Boolean).join(' · ')
+        )}
+      </small>
+
+      <details>
+        <summary>Lesen</summary>
+        ${noteHTML(n)}
+      </details>
+
+      ${studyActions(n)}
+
+      <div class="row">
+
+        ${controls('notes', n)}
+
+        ${button(
+          'Kopieren',
+          `data-note-copy="${escape(n.id)}"`
+        )}
+
+        ${isVisible('assistant')
+          ? button(
+              'Im Assistenten nutzen',
+              `data-action="use-note" data-id="${escape(n.id)}"`,
+              'secondary'
+            )
+          : ''}
+
+      </div>
+
     </article>
-  `).join('') || empty(query ? 'Kein Lernzettel gefunden.' : 'Noch keine Lernzettel vorhanden.');
+  `).join('') ||
+
+  empty(
+    q
+      ? 'Kein Treffer.'
+      : 'Noch keine Lernzettel.'
+  );
 }
+
+// =========================================
+// 5. THEMENORDNER ERMITTELN
+// =========================================
+
+function noteTopics(name, selected) {
+  const f = profile().school.find(
+    x =>
+      subjectKey(x.name) ===
+      subjectKey(name || 'Allgemein')
+  );
+
+  const paths = new Map([
+    ['', 'Hauptordner']
+  ]);
+
+  for (const t of f?.topics || []) {
+    paths.set(
+      t.id,
+      paths.get(t.parent) + ' / ' + t.name
+    );
+  }
+
+  return [...paths].map(
+    ([key, label]) =>
+      option(key, label, selected)
+  ).join('');
+}
+
+// =========================================
+// 6. EDITOR-OBERFLÄCHE
+// =========================================
 
 function notesScreen() {
-  const note = editable('notes');
-  return `<div class="columns">
-    ${entryForm('notes', 'Lernzettel erstellen',
-      input('Titel', 'title', note.title, 'required maxlength="150"') +
-      input('Fach', 'subject', note.subject, 'maxlength="100"') +
-      area('Inhalt', 'body', note.body, 'required maxlength="20000"'),
-      'Lernzettel speichern')}
-    ${panel(`<h2>Deine Lernzettel</h2>
-      <label>Lernzettel suchen<input id="search" type="search" value="${escape(search)}"></label>
-      <div class="stack" id="notes-list">${noteList()}</div>`)}
-  </div>`;
+  const n = editable('notes');
+
+  return `
+    <div class="notebook stack">
+
+      <section
+        class="panel stack"
+        id="writing"
+      >
+
+        <div class="row between">
+
+          <h2>
+            ${n.id
+              ? 'Lernzettel bearbeiten'
+              : 'Neuer Lernzettel'}
+          </h2>
+
+          <div class="row">
+
+            ${button(
+              'Vollbild',
+              'id="expand-note"'
+            )}
+
+            ${button(
+              'Drucken / PDF',
+              'id="print-note"'
+            )}
+
+          </div>
+
+        </div>
+
+        <form
+          id="entry-form"
+          data-type="notes"
+        >
+
+          ${input(
+            'Titel',
+            'title',
+            n.title,
+            'required maxlength="150"'
+          )}
+
+          <div class="columns">
+
+            ${input(
+              'Fach',
+              'subject',
+              n.subject,
+              'maxlength="100"'
+            )}
+
+            <label>
+              Ordner
+
+              <select name="topicId">
+                ${noteTopics(
+                  n.subject,
+                  n.topicId
+                )}
+              </select>
+            </label>
+
+            ${input(
+              'Thema',
+              'topic',
+              n.topic,
+              'maxlength="100"'
+            )}
+
+            ${input(
+              'Tags',
+              'tags',
+              n.tags,
+              'maxlength="180" placeholder="z. B. Prüfung, Kapitel 1"'
+            )}
+
+          </div>
+
+          <div class="row">
+
+            <label class="check">
+              <input
+                name="star"
+                type="checkbox"
+                ${n.star ? 'checked' : ''}
+              >
+              Favorit
+            </label>
+
+            <label class="check">
+              <input
+                name="formatted"
+                type="checkbox"
+                ${!n.id || n.format === 'study1'
+                  ? 'checked'
+                  : ''}
+              >
+              Formatierung auswerten
+            </label>
+
+          </div>
+
+          <details>
+
+            <summary>
+              Abbildung hinzufügen oder ersetzen
+            </summary>
+
+            <label>
+              Bild (JPEG, PNG oder WebP · bis 5 MB)
+
+              <input
+                type="file"
+                id="note-file"
+                accept="image/jpeg,image/png,image/webp"
+              >
+            </label>
+
+            <input
+              type="hidden"
+              name="photo"
+              value="${notePhoto(n.photo)}"
+            >
+
+            ${input(
+              'Bildbeschreibung',
+              'alt',
+              n.alt,
+              'maxlength="160"'
+            )}
+
+            ${button(
+              'Bild entfernen',
+              'id="drop-photo"'
+            )}
+
+            <small>
+              Eine verkleinerte Abbildung pro Lernzettel.
+              Sie wird beim Teilen mitgegeben.
+            </small>
+
+          </details>
+
+          <div
+            class="row note-tools"
+            role="group"
+            aria-label="Formatierung"
+          >
+
+            ${[
+              'Zurück',
+              'Wiederholen',
+              'H1',
+              'H2',
+              'H3',
+              'Fett',
+              'Kursiv',
+              'Unterstrichen',
+              'Durchgestrichen',
+              'Marker',
+              'Liste',
+              'Nummern',
+              'Checkliste',
+              'Erledigt',
+              'Zitat',
+              'Linie',
+              'Tabelle',
+              'Code',
+              'Link',
+              'Formel',
+              'Hoch',
+              'Tief',
+              'Rot',
+              'Blau',
+              'Grün',
+              'Violett',
+              'Lesemodus'
+            ].map(op =>
+              button(
+                op,
+                `data-tool="${op}"`
+              )
+            ).join('')}
+
+          </div>
+
+          <small>
+            Text markieren und Werkzeug wählen.
+            Formatzeichen bleiben im Text sichtbar.
+            Für Checklisten [ ] oder [x] verwenden.
+            Strg/⌘ + S speichert.
+          </small>
+
+          <div class="paper-grid">
+
+            <label>
+              Inhalt
+
+              <textarea
+                name="body"
+                required
+                maxlength="20000"
+                rows="14"
+              >${escape(n.body)}</textarea>
+
+            </label>
+
+            <article
+              id="proof"
+              aria-label="Live-Vorschau"
+            ></article>
+
+          </div>
+
+          <div class="row between">
+
+            <small id="word-count"></small>
+
+            <small
+              id="draft-info"
+              role="status"
+            ></small>
+
+          </div>
+
+          <div class="row">
+
+            ${submit('Lernzettel speichern')}
+
+            ${button(
+              'Entwurf verwerfen',
+              'id="clear-draft"'
+            )}
+
+            ${n.id
+              ? action('Schließen', 'cancel')
+              : ''}
+
+          </div>
+
+          <div
+            class="row"
+            id="note-history"
+          ></div>
+
+        </form>
+
+      </section>
+
+      ${panel(`
+        <h2>Deine Lernzettel</h2>
+
+        <label>
+          Suche in Titel, Fach, Thema, Tags und Inhalt
+
+          <input
+            id="search"
+            type="search"
+            value="${escape(search)}"
+          >
+        </label>
+
+        <div
+          class="stack"
+          id="notes-list"
+        >
+          ${noteList()}
+        </div>
+      `)}
+
+      ${
+        Array.isArray(profile().noteTrash) &&
+        profile().noteTrash.length
+
+        ? panel(`
+          <details>
+
+            <summary>
+              Papierkorb (${profile().noteTrash.length})
+            </summary>
+
+            ${profile().noteTrash.map(row => `
+              <div class="row between">
+
+                ${escape(row.title)}
+
+                ${button(
+                  'Wiederherstellen',
+                  `data-trash-note="${escape(row.id)}"`
+                )}
+
+              </div>
+            `).join('')}
+
+          </details>
+        `)
+
+        : ''
+      }
+
+    </div>
+  `;
+}
+// =========================================
+// 7. ENTWURFSSPEICHER
+// =========================================
+
+function draftPrefix(key, pid) {
+  return 'studypro:note:' +
+    JSON.stringify([key, pid]) +
+    ':';
 }
 
+// =========================================
+// 8. EDITOR INITIALISIEREN
+// =========================================
+
+function initNotebook() {
+  const form = $('entry-form');
+
+  if (form?.dataset.type !== 'notes') return;
+
+  const f = form.elements;
+  const body = f.body;
+  const n = editable('notes');
+
+  const box = $('writing');
+  const info = $('draft-info');
+
+  const key = draftPrefix(
+    storageKey,
+    lastSnapshot === null
+      ? '@new'
+      : profile().id
+  ) + (n.id ? 'id:' + n.id : 'new');
+
+  // Aktuellen Formularinhalt auslesen
+
+  const read = () => ({
+    ...Object.fromEntries(new FormData(form)),
+    star: f.star.checked,
+    formatted: f.formatted.checked
+  });
+
+  // Formularinhalt wiederherstellen
+
+  function fill(v) {
+    for (const k of [
+      'title',
+      'subject',
+      'topic',
+      'tags',
+      'body',
+      'photo',
+      'alt'
+    ]) {
+      f[k].value = v[k] || '';
+    }
+
+    f.star.checked = !!v.star;
+
+    f.formatted.checked = !!v.formatted;
+
+    f.topicId.innerHTML = noteTopics(
+      f.subject.value,
+      v.topicId
+    );
+  }
+
+  // Live-Vorschau aktualisieren
+
+  function preview() {
+    const value = body.value;
+
+    $('word-count').textContent =
+      (value.match(/[\p{L}\p{N}]+/gu) || []).length +
+      ' Wörter · ' +
+      value.length +
+      ' / 20.000 Zeichen';
+
+    $('proof').innerHTML =
+      '<h2>' +
+      escape(f.title.value || 'Vorschau') +
+      '</h2>' +
+
+      '<small>' +
+      escape(
+        [
+          f.subject.value,
+          f.topic.value,
+          f.tags.value
+        ].filter(Boolean).join(' · ')
+      ) +
+      '</small>' +
+
+      noteHTML({
+        body: value,
+        photo: f.photo.value,
+        alt: f.alt.value,
+        format: f.formatted.checked
+          ? 'study1'
+          : ''
+      });
+  }
+
+  const initial = read();
+
+  let pending = false;
+
+  // Entwurf entfernen
+
+  function clearDraft() {
+    try {
+      sessionStorage.removeItem(key);
+
+      sessionStorage.removeItem(
+        draftPrefix(storageKey, profile().id) +
+        (n.id ? 'id:' + n.id : 'new')
+      );
+    } catch {}
+
+    pending = false;
+  }
+
+  form.clearNoteDraft = clearDraft;
+
+  // Gesicherten Entwurf laden
+
+  try {
+    const draft = JSON.parse(
+      sessionStorage.getItem(key)
+    );
+
+    if (
+      draft &&
+      typeof draft.body === 'string' &&
+      draft.body.length <= 20000
+    ) {
+      fill(draft);
+
+      info.textContent =
+        'Tab-Entwurf wiederhergestellt. Vor dem Speichern prüfen.';
+    }
+
+  } catch {
+    info.textContent =
+      'Entwurfsspeicher nicht verfügbar.';
+  }
+
+  // Rückgängig-Verlauf
+
+  let history = [read()];
+
+  let pos = 0;
+
+  function changed(record = true) {
+    const value = read();
+
+    if (record) {
+      history.splice(pos + 1);
+
+      history.push(value);
+
+      if (history.length > 100) {
+        history.shift();
+      }
+
+      pos = history.length - 1;
+    }
+
+    preview();
+
+    try {
+      sessionStorage.setItem(
+        key,
+        JSON.stringify(value)
+      );
+
+      pending = false;
+
+      info.textContent =
+        'Entwurf in diesem Tab gesichert';
+
+    } catch {
+      pending = true;
+
+      info.textContent =
+        'Entwurf nicht gesichert. Bitte jetzt speichern oder Text kopieren.';
+    }
+  }
+
+  // Eingaben überwachen
+
+  form.addEventListener('input', e => {
+    if (e.target.id === 'note-file') return;
+
+    if (e.target === f.subject) {
+      f.topicId.innerHTML = noteTopics(
+        f.subject.value,
+        f.topicId.value
+      );
+    }
+
+    changed();
+  });
+
+  // =========================================
+  // 9. BILDVERARBEITUNG
+  // =========================================
+
+  const picker = $('note-file');
+
+  $('drop-photo').onclick = () => {
+    f.photo.value = '';
+    f.alt.value = '';
+    picker.value = '';
+
+    changed();
+  };
+
+  picker.onchange = async () => {
+    const file = picker.files[0];
+
+    if (!file) return;
+
+    picker.value = '';
+
+    if (
+      file.size > 5242880 ||
+      ![
+        'image/jpeg',
+        'image/png',
+        'image/webp'
+      ].includes(file.type)
+    ) {
+      return announce(
+        'Bitte ein JPEG-, PNG- oder WebP-Bild bis 5 MB wählen.'
+      );
+    }
+
+    const saveButton = form.querySelector(
+      'button[type=submit]'
+    );
+
+    let bitmap;
+
+    try {
+      picker.disabled = true;
+      saveButton.disabled = true;
+
+      bitmap = await createImageBitmap(file);
+
+      if (!form.isConnected) return;
+
+      const canvas = document.createElement('canvas');
+
+      const ctx = canvas.getContext('2d');
+
+      for (const limit of [960, 640, 420, 280]) {
+        const scale = Math.min(
+          1,
+          limit / Math.max(
+            bitmap.width,
+            bitmap.height
+          )
+        );
+
+        canvas.width = Math.max(
+          1,
+          Math.round(bitmap.width * scale)
+        );
+
+        canvas.height = Math.max(
+          1,
+          Math.round(bitmap.height * scale)
+        );
+
+        ctx.fillStyle = 'white';
+
+        ctx.fillRect(
+          0,
+          0,
+          canvas.width,
+          canvas.height
+        );
+
+        ctx.drawImage(
+          bitmap,
+          0,
+          0,
+          canvas.width,
+          canvas.height
+        );
+
+        const result = notePhoto(
+          canvas.toDataURL('image/jpeg', 0.72)
+        );
+
+        if (result) {
+          f.photo.value = result;
+
+          changed();
+
+          return;
+        }
+      }
+
+      announce(
+        'Das Bild ist zu groß. Bitte einen kleineren Ausschnitt verwenden.'
+      );
+
+    } catch {
+      if (form.isConnected) {
+        announce('Bild konnte nicht geladen werden.');
+      }
+
+    } finally {
+      bitmap?.close();
+
+      picker.disabled = false;
+      saveButton.disabled = false;
+    }
+  };
+    // =========================================
+  // 10. TASTENKÜRZEL
+  // =========================================
+
+  form.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+
+    const k = e.key.toLowerCase();
+
+    if (k === 's') {
+      e.preventDefault();
+
+      if (!picker.disabled) {
+        form.requestSubmit();
+      }
+    }
+
+    if (['b', 'i', 'z', 'y'].includes(k)) {
+      e.preventDefault();
+
+      tool(
+        k === 'b'
+          ? 'Fett'
+          : k === 'i'
+            ? 'Kursiv'
+            : k === 'y' || e.shiftKey
+              ? 'Wiederholen'
+              : 'Zurück'
+      );
+    }
+  });
+
+  // =========================================
+  // 11. WERKZEUGLEISTE
+  // =========================================
+
+  form.addEventListener('click', e => {
+    const op = e.target
+      .closest('[data-tool]')
+      ?.dataset.tool;
+
+    if (op) tool(op);
+  });
+
+  function tool(op) {
+    // Rückgängig und Wiederholen
+
+    if (
+      op === 'Zurück' ||
+      op === 'Wiederholen'
+    ) {
+      pos = Math.min(
+        history.length - 1,
+        Math.max(
+          0,
+          pos + (op === 'Zurück' ? -1 : 1)
+        )
+      );
+
+      fill(history[pos]);
+
+      changed(false);
+
+      body.focus();
+
+      return;
+    }
+
+    // Lesemodus
+
+    if (op === 'Lesemodus') {
+      const on = box.classList.toggle('reading');
+
+      form.querySelector(
+        '[data-tool="Lesemodus"]'
+      ).textContent = on
+        ? 'Bearbeiten'
+        : 'Lesemodus';
+
+      return;
+    }
+
+    const a = body.selectionStart;
+    const b = body.selectionEnd;
+
+    const selected = body.value.slice(a, b);
+
+    let insert = selected || 'Text';
+
+    // Formatierungszeichen
+
+    const wrap = {
+      Fett: '**',
+      Kursiv: '*',
+      Unterstrichen: '++',
+      Durchgestrichen: '~~',
+      Marker: '==',
+      Formel: '$$',
+      Hoch: '^^',
+      Tief: ',,'
+    };
+
+    const prefix = {
+      H1: '# ',
+      H2: '## ',
+      H3: '### ',
+      Liste: '- ',
+      Nummern: '1. ',
+      Checkliste: '- [ ] ',
+      Erledigt: '- [x] ',
+      Zitat: '> '
+    };
+
+    if (wrap[op]) {
+      insert = wrap[op] + insert + wrap[op];
+
+    } else if (op === 'Link') {
+      const url = prompt(
+        'Webadresse mit https://'
+      );
+
+      if (!url) return;
+
+      if (!/^https?:\/\/[^\s()]{1,1200}$/.test(url)) {
+        return announce(
+          'Bitte eine gültige Webadresse eingeben.'
+        );
+      }
+
+      insert = '[' + insert + '](' + url + ')';
+
+    } else if (
+      prefix[op] ||
+      ['Linie', 'Tabelle', 'Code'].includes(op)
+    ) {
+      if (op === 'Linie') {
+        insert = '---';
+
+      } else if (op === 'Tabelle') {
+        insert =
+          '|Begriff|Erklärung|\n|Beispiel|Text|';
+
+      } else if (op === 'Code') {
+        insert =
+          '```\n' + insert + '\n```';
+
+      } else {
+        insert = insert
+          .split('\n')
+          .map(line => prefix[op] + line)
+          .join('\n');
+      }
+
+      if (a && body.value[a - 1] !== '\n') {
+        insert = '\n' + insert;
+      }
+
+      if (body.value[b] !== '\n') {
+        insert += '\n';
+      }
+
+    } else {
+      insert =
+        '[' +
+        op.toLowerCase() +
+        ']' +
+        insert +
+        '[/]';
+    }
+
+    if (
+      body.value.length -
+      b +
+      a +
+      insert.length > 20000
+    ) {
+      return announce(
+        'Maximal 20.000 Zeichen.'
+      );
+    }
+
+    f.formatted.checked = true;
+
+    body.setRangeText(
+      insert,
+      a,
+      b,
+      'end'
+    );
+
+    body.focus();
+
+    changed();
+  }
+
+  // =========================================
+  // 12. VOLLBILDMODUS
+  // =========================================
+
+  $('expand-note').onclick = () => {
+    const full = box.classList.toggle(
+      'note-full'
+    );
+
+    $('expand-note').textContent = full
+      ? 'Vollbild verlassen'
+      : 'Vollbild';
+  };
+
+  box.addEventListener('keydown', e => {
+    if (
+      e.key === 'Escape' &&
+      box.classList.contains('note-full')
+    ) {
+      $('expand-note').click();
+    }
+  });
+
+  // =========================================
+  // 13. DRUCKEN UND PDF
+  // =========================================
+
+  $('print-note').onclick = () => {
+    window.print();
+  };
+
+  // =========================================
+  // 14. ENTWURF VERWERFEN
+  // =========================================
+
+  $('clear-draft').onclick = () => {
+    if (!confirm(
+      'Tab-Entwurf verwerfen und gespeicherten Stand anzeigen?'
+    )) return;
+
+    clearDraft();
+
+    fill(initial);
+
+    history = [initial];
+
+    pos = 0;
+
+    preview();
+
+    info.textContent = 'Entwurf verworfen.';
+  };
+
+  // =========================================
+  // 15. VERSIONSHISTORIE
+  // =========================================
+
+  if (Array.isArray(n.versions)) {
+    n.versions.slice(0, 3).forEach((v, i) => {
+      if (!v || typeof v.body !== 'string') {
+        return;
+      }
+
+      const btn = document.createElement('button');
+
+      btn.type = 'button';
+
+      btn.className = 'button quiet';
+
+      btn.textContent =
+        'Textstand ' +
+        (i + 1) +
+        ' · ' +
+        text(v.updated, 10);
+
+      btn.onclick = () => {
+        body.value = v.body.slice(0, 20000);
+
+        f.formatted.checked =
+          v.format === 'study1';
+
+        changed();
+      };
+
+      $('note-history').append(btn);
+    });
+  }
+
+  form.notePending = () => pending;
+
+  preview();
+}
+
+// =========================================
+// 16. SCHUTZ BEI SPEICHERFEHLERN
+// =========================================
+
+window.addEventListener('beforeunload', e => {
+  if ($('entry-form')?.notePending?.()) {
+    e.preventDefault();
+
+    e.returnValue = '';
+  }
+});
+// =========================================
+// 17. KOPIEREN UND PAPIERKORB
+// =========================================
+
+$('view').addEventListener('click', e => {
+  const key = e.target
+    .closest('button')
+    ?.dataset.noteCopy;
+
+  const restore = e.target
+    .closest('button')
+    ?.dataset.trashNote;
+
+  // Lernzettel wiederherstellen
+
+  if (restore && page === 'notes') {
+    const row = profile().noteTrash?.find(
+      n => n.id === restore
+    );
+
+    if (!row) return;
+
+    if (save(
+      (_, p) => {
+        const copy = {
+          ...row
+        };
+
+        if (
+          p.data.notes.some(
+            n => n.id === copy.id
+          )
+        ) {
+          copy.id = id();
+        }
+
+        p.data.notes.unshift(copy);
+
+        p.noteTrash = p.noteTrash.filter(
+          n => n.id !== restore
+        );
+      },
+
+      'Lernzettel wiederhergestellt.'
+    )) {
+      render();
+    }
+
+    return;
+  }
+
+  // Lernzettel duplizieren
+
+  if (!key || page !== 'notes') return;
+
+  if (save(
+    (_, p) => {
+      const source = p.data.notes.find(
+        x => x.id === key
+      );
+
+      if (!source) throw Error();
+
+      p.data.notes.unshift({
+        ...source,
+
+        id: id(),
+
+        title: text(
+          'Kopie · ' + source.title,
+          150
+        ),
+
+        created: today(),
+
+        updated: today(),
+
+        versions: [],
+
+        star: false
+      });
+    },
+
+    'Kopie erstellt.'
+  )) {
+    $('notes-list').innerHTML = noteList();
+  }
+});
+// =========================================
+// 18. INTELLIGENTE VERKNÜPFUNGEN
+// =========================================
+
+function studyActions(n) {
+  const options = [
+    ['cards', 'Karteikarte', 'cards'],
+
+    ['quizzes', 'Quizfrage', 'quiz'],
+
+    ['notes', 'Zusammenfassung', 'notes'],
+
+    ['tasks', 'Lerntermin', 'planner'],
+
+    ['exam', 'Klassenarbeit', 'planner']
+  ];
+
+  return `
+    <details>
+
+      <summary>
+        Aus Lernzettel erstellen
+      </summary>
+
+      <div class="row">
+
+        ${options
+          .filter(o => isVisible(o[2]))
+          .map(([k, label]) =>
+            button(
+              label,
+              `data-derive="${k}" data-origin="${escape(n.id)}"`
+            )
+          ).join('')}
+
+      </div>
+
+    </details>
+  `;
+}
+
+// =========================================
+// 19. VORSCHLÄGE ERZEUGEN
+// =========================================
+
+$('view').addEventListener('click', event => {
+  const btn = event.target.closest(
+    '[data-derive]'
+  );
+
+  if (!btn || page !== 'notes') return;
+
+  const n = getEntry(
+    'notes',
+    btn.dataset.origin
+  );
+
+  if (!n) return;
+
+  const kind = btn.dataset.derive;
+
+  const type = kind === 'exam'
+    ? 'tasks'
+    : kind;
+
+  // Text in einzelne Sätze zerlegen
+
+  const source = n.body
+    .split(/\n+|(?<=[.!?])\s+/)
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  const line = source.find(
+    s =>
+      s.length <= 450 &&
+      /\p{L}{5}/u.test(s)
+  ) || source[0] || '';
+
+  // Fachbegriffe ermitteln
+
+  const terms = [
+    ...new Set(
+      line.match(/\p{L}{4,}/gu) || []
+    )
+  ].sort(
+    (a, b) => b.length - a.length
+  );
+
+  const gap = terms[0]
+    ? line.replace(terms[0], '___')
+    : '';
+
+  // Vorschaufenster erstellen
+
+  const d = document.createElement('dialog');
+
+  d.className = 'study-dialog';
+
+  const field = (
+    title,
+    key,
+    val,
+    max = 500
+  ) => input(
+    title,
+    key,
+    text(val || '', max),
+    'required maxlength="' + max + '"'
+  );
+
+  let fields;
+
+  // Karteikarte
+
+  if (type === 'cards') {
+    fields =
+      field(
+        'Vorderseite',
+        'front',
+        gap || n.title
+      ) +
+
+      field(
+        'Rückseite',
+        'back',
+        terms[0] || line
+      );
+
+  // Quizfrage
+
+  } else if (type === 'quizzes') {
+    fields =
+      field('Frage', 'question', gap) +
+
+      [0, 1, 2, 3].map(i =>
+        field(
+          i
+            ? 'Falsche Antwort ' + i
+            : 'Richtige Antwort',
+
+          'opt' + i,
+
+          terms[i]
+        )
+      ).join('');
+
+  // Lerntermin und Klassenarbeit
+
+  } else if (type === 'tasks') {
+    fields =
+      field(
+        'Aufgabe',
+        'title',
+
+        (
+          kind === 'exam'
+            ? 'Klassenarbeit · '
+            : 'Lernen · '
+        ) + n.title,
+
+        150
+      ) +
+
+      input(
+        'Termin',
+        'date',
+        today(),
+        'type="date" required'
+      );
+
+  // Zusammenfassung
+
+  } else {
+    fields =
+      field(
+        'Titel',
+        'title',
+        'Kurzfassung · ' + n.title,
+        150
+      ) +
+
+      `
+        <label>
+          Auszug bearbeiten
+
+          <textarea
+            name="body"
+            rows="8"
+            required
+            maxlength="20000"
+          >${escape(
+            source.slice(0, 4).join('\n')
+          )}</textarea>
+
+        </label>
+      `;
+  }
+
+  // Bearbeitbare Vorschau anzeigen
+
+  d.innerHTML = `
+    <form class="stack">
+
+      <h2>Vorschlag prüfen</h2>
+
+      <p>
+        ${escape(n.subject)}
+        ·
+        ${escape(n.title)}
+      </p>
+
+      ${fields}
+
+      <small role="alert"></small>
+
+      <div class="row">
+
+        ${submit('Geprüft speichern')}
+
+        ${button(
+          'Abbrechen',
+          'data-close-study'
+        )}
+
+      </div>
+
+    </form>
+  `;
+
+  $('view').append(d);
+
+  d.onclose = () => d.remove();
+
+  d.querySelector(
+    '[data-close-study]'
+  ).onclick = () => d.close();
+
+  // Bestätigten Vorschlag speichern
+
+  d.querySelector('form').onsubmit = e => {
+    e.preventDefault();
+
+    e.stopPropagation();
+
+    const v = Object.fromEntries(
+      new FormData(e.target)
+    );
+
+    if (type === 'quizzes') {
+      v.options = [
+        v.opt0,
+        v.opt1,
+        v.opt2,
+        v.opt3
+      ];
+
+      v.correct = Math.floor(
+        Math.random() * 4
+      );
+
+      [
+        v.options[0],
+        v.options[v.correct]
+      ] = [
+        v.options[v.correct],
+        v.options[0]
+      ];
+    }
+
+    const row = cleanEntry(type, {
+      ...v,
+
+      subject: n.subject,
+
+      id: id(),
+
+      deck: n.title
+    });
+
+    if (!row) {
+      d.querySelector(
+        '[role=alert]'
+      ).textContent =
+        'Prüfe alle Felder. Quizantworten müssen unterschiedlich sein.';
+
+      return;
+    }
+
+    if (
+      !d.isConnected ||
+      getEntry('notes', n.id) !== n
+    ) {
+      return d.close();
+    }
+
+    if (type === 'tasks') {
+      row.noteId = n.id;
+    }
+
+    if (type === 'notes') {
+      Object.assign(row, {
+        created: today(),
+        updated: today(),
+        topicId: n.topicId || ''
+      });
+    }
+
+    if (save(
+      (_, p) => p.data[type].unshift(row),
+
+      'Gespeichert.'
+    )) {
+      d.close();
+
+      $('notes-list').innerHTML = noteList();
+    }
+  };
+
+  d.showModal();
+});
 // =========================================
 // STUDYPRO – KARTENFILTER
 // =========================================
@@ -3851,6 +5486,27 @@ function plannerScreen() {
             <input type="checkbox" data-task="${escape(item.id)}" ${item.done ? 'checked' : ''}>
             ${escape(item.title)}
           </label>
+                    ${
+            isVisible('notes') &&
+            item.noteId &&
+            getEntry('notes', item.noteId)
+
+              ? `
+                <details>
+
+                  <summary>
+                    Lernzettel lesen
+                  </summary>
+
+                  ${noteHTML(
+                    getEntry('notes', item.noteId)
+                  )}
+
+                </details>
+              `
+
+              : ''
+          }
           <small>${escape(item.subject)} · ${dateLabel(item.date)}${!item.done && item.date && item.date < today() ? ' · Überfällig' : ''}</small>
         </div>
         ${controls('tasks', item)}
@@ -5635,6 +7291,138 @@ async function importFile(file) {
   }
 
 }
+// =========================================
+// STUDYPRO – LERNPROFILE LÖSCHEN
+// =========================================
+
+function canRemoveProfile() {
+  return (
+    storageKey !== guestStorageKey &&
+    lastSnapshot !== undefined &&
+    window.studyProOwnsStorage?.(storageKey) === true
+  );
+}
+
+// =========================================
+// PROFIL-LÖSCHBUTTON
+// =========================================
+
+$('view').addEventListener('click', event => {
+  const pid = event.target
+    .closest('button')
+    ?.dataset.removeProfile;
+
+  if (!pid) return;
+
+  if (page !== 'profiles') return;
+
+  if (!canRemoveProfile()) return;
+
+  const key = storageKey;
+
+  const item = state.profiles.find(
+    p => p.id === pid
+  );
+
+  if (!item) return;
+
+  const last = state.profiles.length === 1;
+
+  const active = state.active === pid;
+
+  // Sicherheitsabfrage
+
+  const answer = prompt([
+    'Lernprofil „' +
+      item.name +
+      '“ mit seinen Lerndaten auf diesem Gerät löschen?',
+
+    'Das Konto bleibt bestehen. Für die Cloud danach „Jetzt synchronisieren“ wählen.',
+
+    last
+      ? 'Als Ersatz wird ein leeres Lernprofil angelegt.'
+      : active
+        ? 'Das erste verbleibende Profil wird geöffnet.'
+        : 'Das aktive Profil bleibt erhalten.',
+
+    'Vorher bei Bedarf eine Sicherung exportieren.',
+
+    'Zum Bestätigen den Profilnamen exakt eingeben:'
+
+  ].join('\n\n'));
+
+  // Benutzer hat abgebrochen
+
+  if (answer === null) return;
+
+  // Profilnamen überprüfen
+
+  if (answer !== item.name) {
+    return announce(
+      'Name stimmt nicht überein. Nichts gelöscht.'
+    );
+  }
+
+  // Anmeldung und Profil erneut überprüfen
+
+  if (
+    storageKey !== key ||
+    !canRemoveProfile() ||
+    !state.profiles.includes(item)
+  ) {
+    return;
+  }
+
+  // Profil entfernen
+
+  if (!save(
+    draft => {
+      draft.profiles = draft.profiles.filter(
+        p => p.id !== pid
+      );
+
+      // Falls das letzte Profil gelöscht wurde
+
+      if (!draft.profiles.length) {
+        draft.profiles.push(
+          prepareProfile({
+            id: id(),
+            name: 'Mein Lernprofil'
+          })
+        );
+      }
+
+      // Aktives Profil wechseln
+
+      if (active) {
+        draft.active = draft.profiles[0].id;
+      }
+    },
+
+    'Lernprofil lokal gelöscht. Für die Cloud jetzt synchronisieren.'
+
+  )) return;
+
+  // Zugehörige Lernzettel-Entwürfe entfernen
+
+  try {
+    const prefix = draftPrefix(key, pid);
+
+    for (const k of Object.keys(sessionStorage)) {
+      if (k.startsWith(prefix)) {
+        sessionStorage.removeItem(k);
+      }
+    }
+  } catch {}
+
+  // Oberfläche aktualisieren
+
+  if (active) {
+    resetProfileView();
+  }
+
+  render();
+});
 function profilesScreen() {
   return `<div class="columns">
     ${panel(`<h2>Meine Profile</h2>
@@ -5699,6 +7487,13 @@ function profilesScreen() {
 
         ` : ''}
         ${item.id === state.active ? pill('Aktiv') : button('Profil öffnen', `data-action="switch-profile" data-id="${escape(item.id)}"`, 'secondary')}
+                ${canRemoveProfile()
+          ? button(
+              'Lernprofil löschen',
+              `data-remove-profile="${escape(item.id)}"`,
+              'danger'
+            )
+          : ''}
       </article>`).join('')}`)}
     ${panel(`<h2>Neues Profil</h2><form id="profile-create">
       ${input('Name', 'name', '', 'required maxlength="50"')}<div>${submit('Profil erstellen')}</div>
@@ -5940,7 +7735,11 @@ function render() {
   // =========================================
 
    $('view').innerHTML = content + hints;
+  // Lernzettel-Editor initialisieren
 
+  if (page === 'notes') {
+    initNotebook();
+  }
    // Gespeicherte Farbe und Eckenform anzeigen.
   updateDesignPreview();
 
@@ -6043,7 +7842,16 @@ function saveEntry(type, values) {
     values.correct = Number(values.correct);
   }
 
-  const item = cleanEntry(type, { ...values, id: previous.id || id() });
+   if (type === 'notes') {
+    values.format = values.formatted === 'on'
+      ? 'study1'
+      : 'plain';
+  }
+
+  const item = cleanEntry(type, {
+    ...values,
+    id: previous.id || id()
+  });
   if (!item) {
     const message = type === 'grades' ? 'Gib ein Fach und eine Note zwischen 1 und 6 ein.'
       : type === 'quizzes' ? 'Gib eine Frage und vier unterschiedliche Antworten ein.'
