@@ -5739,13 +5739,16 @@ function designScreen() {
         aria-labelledby="color-title"
       >
 
-        ${choices('color', [
-          'Violett',
-          'Blau',
-          'Grün',
-          'Rose',
-          'Orange'
-        ])}
+       ${choices('color', [
+  'Violett',
+  'Blau',
+  'Grün',
+  'Rose',
+  'Orange',
+  'Türkis',
+  'Rot',
+  'Gold'
+])}
 
       </div>
 
