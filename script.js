@@ -5780,8 +5780,9 @@ function designScreen() {
 
       <h2>Vorschau</h2>
 
-      <p>
-        So sieht dein Lernbereich aus.
+            <p>
+        Aktive Farbe:
+        <strong id="active-color-name"></strong>
       </p>
 
       ${go('Zur Übersicht', 'home')}
