@@ -6848,7 +6848,7 @@ function cardsScreen() {
           ${chips}
 
         </div>
-
+        ${deckTools()}
       `)}
 
 
