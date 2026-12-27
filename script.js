@@ -4897,7 +4897,415 @@ function filteredCards() {
 // =========================================
 // STUDYPRO – KARTEIKARTEN-LERNANSICHT
 // =========================================
+// =========================================
+// STUDYPRO – INTELLIGENTES KARTEIKARTENSYSTEM
+// SCHRITT 20 – SPACED REPETITION
+// =========================================
 
+// =========================================
+// 1. LERNFORTSCHRITT AUSLESEN
+// =========================================
+
+function reviewOf(card) {
+  const r = card.review;
+
+  // Bereits vorhandene Lerndaten überprüfen
+
+  if (
+    r &&
+
+    [
+      r.right,
+      r.wrong,
+      r.last,
+      r.due,
+      r.minutes
+    ].every(
+      n =>
+        Number.isSafeInteger(n) &&
+        n >= 0
+    ) &&
+
+    r.due <= 8640000000000000
+  ) {
+    return r;
+  }
+
+  // Neue Karte ohne bisherigen Lernfortschritt
+
+  return {
+    right: 0,
+    wrong: 0,
+    last: 0,
+    due: 0,
+    minutes: 0
+  };
+}
+
+// =========================================
+// 2. LERNSTATISTIK UND BEWERTUNGSBUTTONS
+// =========================================
+
+function reviewPanel(card, cards) {
+  const r = reviewOf(card);
+
+  const now = Date.now();
+
+  const stats = cards.map(reviewOf);
+
+  // Neue Karten zählen
+
+  const fresh = stats.filter(
+    x => !x.last
+  ).length;
+
+  // Fällige Karten zählen
+
+  const due = stats.filter(
+    x =>
+      x.last &&
+      x.due <= now
+  ).length;
+
+  // Nächsten Wiederholungstermin anzeigen
+
+  const when = r.last
+    ? new Date(r.due).toLocaleString('de-DE')
+    : 'Neu';
+
+  return `
+
+    <small>
+      Neu: ${fresh}
+      ·
+      Fällig: ${due}
+      ·
+      Gesamt: ${cards.length}
+    </small>
+
+    <small>
+      Diese Karte:
+      ${r.right} richtig
+      ·
+      ${r.wrong} falsch
+      ·
+      Wiederholung: ${when}
+    </small>
+
+    <div class="row">
+
+      ${button(
+        'Nächste fällige Karte',
+        'data-rate="due"',
+        'secondary'
+      )}
+
+      ${button(
+        'Schwierige Karte',
+        'data-rate="hard"',
+        'secondary'
+      )}
+
+    </div>
+
+    ${flipped ? `
+
+      <div class="row">
+
+        ${[
+          'Falsch',
+          'Schwer',
+          'Gut',
+          'Einfach'
+
+        ].map((label, i) =>
+
+          button(
+            label,
+
+            `data-rate="${i}"
+             data-review-id="${escape(card.id)}"`
+          )
+
+        ).join('')}
+
+      </div>
+
+    ` : ''}
+
+  `;
+}
+
+// =========================================
+// 3. BEWERTUNGEN VERARBEITEN
+// =========================================
+
+$('view').addEventListener('click', e => {
+
+  const btn = e.target.closest(
+    'button[data-rate]'
+  );
+
+  if (!btn || page !== 'cards') return;
+
+  const mode = btn.dataset.rate;
+
+  const cards = filteredCards();
+
+  const card = cards[cardIndex];
+
+  if (!card) return;
+
+  const now = Date.now();
+
+  // Nur zu einer anderen Karte springen
+
+  const jump =
+    mode === 'due' ||
+    mode === 'hard';
+
+  // =========================================
+  // 4. BEWERTUNG ÜBERPRÜFEN
+  // =========================================
+
+  if (!jump) {
+
+    if (
+      !flipped ||
+
+      card.id !== btn.dataset.reviewId ||
+
+      !/^[0-3]$/.test(mode)
+    ) {
+      return;
+    }
+
+    const grade = Number(mode);
+
+    const r = reviewOf(card);
+
+    // =========================================
+    // 5. BISHERIGES INTERVALL
+    // =========================================
+
+    const days = Math.min(
+      365,
+      r.minutes / 1440
+    );
+
+    // =========================================
+    // 6. ÜBERFÄLLIGKEIT BERÜCKSICHTIGEN
+    // =========================================
+
+    const delay = Math.min(
+      days,
+
+      Math.max(
+        0,
+        now - r.due
+      ) / 86400000
+    );
+
+    // =========================================
+    // 7. SCHWIERIGKEITSFAKTOREN
+    // =========================================
+
+    const factor = [
+
+      0,    // Falsch
+
+      1.2,  // Schwer
+
+      2,    // Gut
+
+      3     // Einfach
+
+    ][grade];
+
+    // =========================================
+    // 8. NEUES INTERVALL BERECHNEN
+    // =========================================
+
+    const minutes = grade === 0
+
+      ? 10
+
+      : 1440 * Math.min(
+
+          365,
+
+          Math.max(
+
+            [0, 1, 3, 7][grade],
+
+            Math.round(
+              (days + delay / 4) * factor
+            )
+
+          )
+
+        );
+
+    // =========================================
+    // 9. LERNFORTSCHRITT SPEICHERN
+    // =========================================
+
+    if (!save(
+
+      (_, p) => {
+
+        const row = p.data.cards.find(
+          x => x.id === card.id
+        );
+
+        if (!row) throw Error();
+
+        const right =
+          r.right + Number(grade > 0);
+
+        const wrong =
+          r.wrong + Number(grade === 0);
+
+        row.review = {
+
+          // Richtige Antworten
+
+          right,
+
+          // Falsche Antworten
+
+          wrong,
+
+          // Gesamtanzahl der Wiederholungen
+
+          count: right + wrong,
+
+          // Letzte Wiederholung
+
+          last: now,
+
+          // Nächste Wiederholung
+
+          due: now + minutes * 60000,
+
+          // Aktuelles Intervall in Minuten
+
+          minutes,
+
+          // Schwierigkeitsgrad
+
+          difficulty: 3 - grade,
+
+          // Lernphase
+
+          status: grade === 0
+
+            ? 'relearning'
+
+            : minutes >= 10080
+
+              ? 'review'
+
+              : 'learning'
+
+        };
+
+      },
+
+      'Bewertung gespeichert.'
+
+    )) return;
+
+  }
+
+  // =========================================
+  // 10. NÄCHSTE KARTE ERMITTELN
+  // =========================================
+
+  const list = filteredCards();
+
+  const order = list.map(
+
+    (_, i) =>
+      (cardIndex + 1 + i) % list.length
+
+  );
+
+  // =========================================
+  // 11. FÄLLIGE ODER SCHWIERIGE KARTEN
+  // =========================================
+
+  const next = order.find(i => {
+
+    const r = reviewOf(list[i]);
+
+    return mode === 'hard'
+
+      ? r.difficulty >= 2
+
+      : r.last && r.due <= now;
+
+  });
+
+  // =========================================
+  // 12. NEUE KARTEN ERMITTELN
+  // =========================================
+
+  const fresh = order.find(
+
+    i => !reviewOf(list[i]).last
+
+  );
+
+  // =========================================
+  // 13. KEINE PASSENDE KARTE GEFUNDEN
+  // =========================================
+
+  if (jump && next === undefined) {
+
+    return announce(
+
+      mode === 'hard'
+
+        ? 'Keine schwierigen Karten.'
+
+        : 'Keine Wiederholung fällig.'
+
+    );
+
+  }
+
+  // =========================================
+  // 14. AUTOMATISCH WEITERSCHALTEN
+  // =========================================
+
+  cardIndex = next ?? fresh ?? cardIndex;
+
+  flipped = false;
+
+  $('card-stage').innerHTML = cardStage();
+
+  $('card-stage')
+    .querySelector('.flash')
+    ?.focus({
+      preventScroll: true
+    });
+
+  // =========================================
+  // 15. LERNRUNDE ABGESCHLOSSEN
+  // =========================================
+
+  if (
+    !jump &&
+    next === undefined &&
+    fresh === undefined
+  ) {
+    announce(
+      'Runde geschafft. Keine Karte mehr fällig.'
+    );
+  }
+
+});
 function cardStage() {
 
   // =========================================
@@ -5055,7 +5463,7 @@ function cardStage() {
   return `
 
     <button class="flash" type="button" data-action="flip">${label}${body}</button>
-
+    ${reviewPanel(card, cards)}
 
     <div class="row">
 
@@ -8008,7 +8416,13 @@ function saveEntry(type, values) {
        if (index >= 0) {
 
       const old = list[index];
+      // =========================================
+      // KARTEIKARTEN-LERNFORTSCHRITT ERHALTEN
+      // =========================================
 
+      if (type === 'cards' && old.review) {
+        item.review = old.review;
+      }
 
       // Bestehende Ordnerzuordnung erhalten,
       // solange das Fach gleich bleibt.
@@ -8024,7 +8438,9 @@ function saveEntry(type, values) {
 
           subjectId: old.subjectId,
 
-          topicId: old.topicId,
+                    topicId: type === 'notes'
+            ? item.topicId
+            : old.topicId,
 
           filed: old.filed
 
@@ -8039,7 +8455,16 @@ function saveEntry(type, values) {
     else list.unshift(item);
   }, 'Eintrag gespeichert.')) {
     edit = null;
-    if (type === 'notes') search = '';
+       if (type === 'notes') {
+
+      // Entwurf nach erfolgreichem Speichern entfernen
+
+      $('entry-form')?.clearNoteDraft?.();
+
+      // Suche zurücksetzen
+
+      search = '';
+    }
     if (type === 'cards') {
         subjectFilter = item.subject;
 
@@ -8164,9 +8589,48 @@ document.addEventListener('click', event => {
       render();
       break;
     case 'delete':
-      if (confirm('Diesen Eintrag löschen?') && save((draft, active) => {
-        active.data[target.type] = active.data[target.type].filter(item => item.id !== target.id);
-      }, 'Eintrag gelöscht.')) {
+          if (confirm(
+        target.type === 'notes'
+          ? 'Lernzettel in den Papierkorb verschieben?'
+          : 'Diesen Eintrag löschen?'
+      ) && save((draft, active) => {
+
+        const list = active.data[target.type];
+
+        // Lernzettel zunächst in den Papierkorb verschieben
+
+        if (target.type === 'notes') {
+          const note = list.find(
+            n => n.id === target.id
+          );
+
+          if (!note) throw Error();
+
+          (active.noteTrash ??= []).unshift(note);
+        }
+
+        // Eintrag aus der aktiven Liste entfernen
+
+        active.data[target.type] = list.filter(
+          item => item.id !== target.id
+        );
+
+      }, 'Eintrag entfernt.')) {
+
+        // Zugehörigen Lernzettel-Entwurf entfernen
+
+        if (target.type === 'notes') {
+          try {
+            sessionStorage.removeItem(
+              draftPrefix(
+                storageKey,
+                state.active
+              ) +
+              'id:' +
+              target.id
+            );
+          } catch {}
+        }
         if (edit?.id === target.id && edit.type === target.type) edit = null;
         if (target.type === 'notes' && sourceId === target.id) sourceId = '';
         if (target.type === 'cards') {
@@ -9911,7 +10375,1104 @@ $('view').addEventListener('submit', event => {
 
 });
 
+// =========================================
+// STUDYPRO – FACHBEREICHE UND SCHULORDNER
+// =========================================
 
+function schoolIndex(stored, entries, scores) {
+  const list = Array.isArray(stored)
+    ? [...stored]
+    : stored === undefined ? [] : stored;
+
+  checkStorage(Array.isArray(list));
+
+  const names = new Map();
+  const ids = new Map();
+
+  const validId = v =>
+    typeof v === 'string' &&
+    /^[a-z0-9-]{1,100}$/i.test(v);
+
+  for (const f of list) {
+    checkStorage(
+      isRecord(f) &&
+      validId(f.id) &&
+      !ids.has(f.id) &&
+      text(f.name, 100) &&
+      text(f.name, 100) === f.name &&
+      !names.has(subjectKey(f.name)) &&
+      Array.isArray(f.topics)
+    );
+
+    for (const k of [
+      'teacher',
+      'year',
+      'description',
+      'created',
+      'color',
+      'icon'
+    ]) {
+      checkStorage(
+        f[k] === undefined ||
+        typeof f[k] === 'string'
+      );
+    }
+
+    const seen = new Set(['']);
+
+    for (const t of f.topics) {
+      checkStorage(
+        isRecord(t) &&
+        validId(t.id) &&
+        !seen.has(t.id) &&
+        text(t.name, 80) &&
+        seen.has(t.parent)
+      );
+
+      seen.add(t.id);
+    }
+
+    names.set(subjectKey(f.name), f);
+    ids.set(f.id, f);
+  }
+
+  function ensure(name) {
+    const key = subjectKey(name);
+
+    if (!names.has(key)) {
+      const f = {
+        id: id(),
+        name: text(name, 100),
+        topics: []
+      };
+
+      names.set(key, f);
+      ids.set(f.id, f);
+    }
+
+    return names.get(key);
+  }
+
+  for (const s of Object.values(scores)) {
+    s.subjectId = ensure(s.name).id;
+  }
+
+  for (const type of [
+    'notes',
+    'cards',
+    'quizzes',
+    'tasks',
+    'grades'
+  ]) {
+    for (const row of entries[type]) {
+      const f = ids.get(row.subjectId) ||
+        ensure(row.subject);
+
+      row.subjectId = f.id;
+      row.subject = f.name;
+
+      if (
+        row.topicId &&
+        !f.topics.some(t => t.id === row.topicId)
+      ) {
+        delete row.topicId;
+      }
+    }
+  }
+
+  return [...names.values()];
+}
+
+// =========================================
+// 1. FÄCHER REGISTRIEREN
+// =========================================
+
+pages.folders = 'Meine Fächer';
+screens.folders = schoolScreen;
+
+const schoolColors = [
+  'Violett',
+  'Blau',
+  'Grün',
+  'Rose',
+  'Orange',
+  'Türkis',
+  'Rot',
+  'Gold'
+];
+
+const schoolIcons = [
+  '📚',
+  '📐',
+  '🧪',
+  '🌍',
+  '🎨',
+  '🎵',
+  '💻',
+  '⚽'
+];
+
+const schoolPages = {
+  notes: 'notes',
+  cards: 'cards',
+  quizzes: 'quiz',
+  tasks: 'planner',
+  grades: 'grades'
+};
+
+// =========================================
+// 2. FÄCHER SORTIEREN
+// =========================================
+
+function schoolList() {
+  return [...profile().school].sort((a, b) =>
+    Number(!!b.star) - Number(!!a.star) ||
+    a.name.localeCompare(b.name, 'de')
+  );
+}
+
+function schoolHeading(f) {
+  const color = schoolColors.includes(f.color)
+    ? f.color
+    : 'Violett';
+
+  const icon = schoolIcons.includes(f.icon)
+    ? f.icon
+    : '📚';
+
+  return `
+    <span
+      class="school-mark"
+      data-color="${color.toLowerCase()}"
+      aria-hidden="true"
+    >
+      ${icon}
+    </span>
+
+    ${escape(f.name)}
+    ${f.star ? ' ★' : ''}
+  `;
+}
+
+// =========================================
+// 3. FÄCHER AUF DEM DASHBOARD
+// =========================================
+
+function schoolHome() {
+  if (!isVisible('folders')) return '';
+
+  const stars = schoolList().filter(
+    f => f.star && !f.archived
+  );
+
+  return `
+    <div class="row">
+      ${stars.slice(0, 4).map(f =>
+        button(
+          '★ ' + f.name,
+          `data-open-school="${f.id}"`,
+          'secondary'
+        )
+      ).join('')}
+
+      ${go('Meine Fächer', 'folders')}
+    </div>
+  `;
+}
+
+// =========================================
+// 4. FACH ERSTELLEN UND BEARBEITEN
+// =========================================
+
+function schoolForm(f = {}) {
+  const select = (label, key, values) => `
+    <label>
+      ${label}
+
+      <select name="${key}">
+        ${values.map(v =>
+          option(v, v, f[key])
+        ).join('')}
+      </select>
+    </label>
+  `;
+
+  return `
+    <form data-school-edit="${f.id || ''}">
+
+      ${input(
+        'Fachname',
+        'name',
+        f.name,
+        'required maxlength="100"'
+      )}
+
+      <div class="columns">
+
+        ${select('Farbe', 'color', schoolColors)}
+
+        ${select('Symbol', 'icon', schoolIcons)}
+
+        ${input(
+          'Lehrkraft (optional)',
+          'teacher',
+          f.teacher,
+          'maxlength="100"'
+        )}
+
+        ${input(
+          'Schuljahr',
+          'year',
+          f.year,
+          'maxlength="24"'
+        )}
+
+      </div>
+
+      ${area(
+        'Beschreibung',
+        'description',
+        f.description,
+        'maxlength="500"'
+      )}
+
+      <div>
+        ${submit(
+          f.id
+            ? 'Änderungen speichern'
+            : 'Fach anlegen'
+        )}
+      </div>
+
+    </form>
+  `;
+}
+
+// =========================================
+// 5. FÄCHERÜBERSICHT
+// =========================================
+
+function schoolScreen() {
+  const list = schoolList();
+
+  function group(archived) {
+    return list
+      .filter(f => !!f.archived === archived)
+      .map(f => `
+        <article
+          class="item stack school-tile"
+          data-school="${f.id}"
+        >
+
+          <h3>${schoolHeading(f)}</h3>
+
+          <small>
+            ${escape(
+              [f.year, f.teacher]
+                .filter(Boolean)
+                .join(' · ')
+            )}
+          </small>
+
+          <div class="row">
+
+            ${button(
+              'Ordner öffnen',
+              `data-open-school="${f.id}"`,
+              'secondary'
+            )}
+
+            ${button(
+              f.star
+                ? 'Favorit entfernen'
+                : 'Favorisieren',
+              `data-star="${f.id}"`
+            )}
+
+            ${button(
+              archived
+                ? 'Wiederherstellen'
+                : 'Archivieren',
+              `data-archive="${f.id}"`
+            )}
+
+          </div>
+
+        </article>
+      `).join('');
+  }
+
+  const archive = group(true);
+
+  const count = list.length === 1
+    ? '1 Fach'
+    : list.length + ' Fächer';
+
+  return `
+    <div class="stack">
+
+      ${panel(`
+        <details>
+          <summary>Neues Fach anlegen</summary>
+          ${schoolForm()}
+        </details>
+
+        <label>
+          Fächer und Inhalte durchsuchen
+
+          <input
+            type="search"
+            id="school-search"
+            placeholder="Fach, Lehrkraft oder Suchbegriff"
+          >
+        </label>
+
+        <small id="school-count" role="status">
+          ${count} insgesamt
+        </small>
+      `)}
+
+      <div class="school-grid">
+        ${group(false) ||
+          empty('Noch keine aktiven Fächer.')}
+      </div>
+
+      ${archive ? `
+        <details id="school-archive">
+
+          <summary>Archiv</summary>
+
+          <div class="school-grid">
+            ${archive}
+          </div>
+
+        </details>
+      ` : ''}
+
+      <div id="school-detail"></div>
+
+    </div>
+  `;
+}
+
+// =========================================
+// 6. FACHINHALTE
+// =========================================
+
+function schoolRows(f, type) {
+  return data()[type].filter(
+    r => r.subjectId === f.id
+  );
+}
+
+function schoolDetail(f) {
+  const score =
+    profile().progress.subjects[subjectKey(f.name)];
+
+  const xp = score?.xp || 0;
+  const goal = score?.goal || 0;
+
+  const paths = new Map([
+    ['', 'Hauptordner']
+  ]);
+
+  for (const t of f.topics) {
+    paths.set(
+      t.id,
+      paths.get(t.parent) + ' / ' + t.name
+    );
+  }
+
+  const choices = current =>
+    [...paths].map(([key, name]) =>
+      option(key, name, current || '')
+    ).join('');
+
+  const grades = schoolRows(f, 'grades');
+
+  const mean = grades.length
+    ? number(
+        grades.reduce(
+          (n, r) => n + r.value,
+          0
+        ) / grades.length
+      )
+    : '–';
+
+  const targets = schoolList()
+    .filter(x => x.id !== f.id && !x.archived)
+    .map(x =>
+      option('to:' + x.id, 'Fach: ' + x.name)
+    ).join('');
+
+  const parts = Object.entries(schoolPages)
+    .map(([type, target]) => {
+      if (!isVisible(target)) return '';
+
+      const rows = schoolRows(f, type);
+
+      const items = rows.map(r => {
+        const title =
+          r.title ||
+          r.front ||
+          r.question ||
+          r.work;
+
+        const info = type === 'grades'
+          ? number(r.value)
+          : type === 'tasks'
+            ? (r.done ? 'Erledigt' : 'Offen') +
+              ' · ' + dateLabel(r.date)
+            : type === 'cards'
+              ? r.deck || 'Ohne Set'
+              : '';
+
+        const body =
+          r.body ||
+          r.back ||
+          r.options?.[r.correct] ||
+          '';
+
+        return `
+          <details
+            class="item school-entry"
+            data-topic="${escape(r.topicId || '')}"
+            data-filed="${!!r.filed}"
+          >
+
+            <summary>
+              ${escape(title)} ${escape(info)}
+            </summary>
+
+            <small>
+              ${escape(paths.get(r.topicId || ''))}
+            </small>
+
+            ${
+              type === 'notes' &&
+              typeof noteHTML === 'function'
+                ? noteHTML(r)
+                : `<p class="pre">${escape(body)}</p>`
+            }
+
+            <form
+              data-school-row="${type}"
+              data-row="${escape(r.id)}"
+            >
+
+              <label>
+                Ablage
+
+                <select name="destination">
+                  ${choices(r.topicId)}
+                  ${targets}
+                </select>
+              </label>
+
+              <div class="row">
+
+                <button
+                  type="submit"
+                  class="button secondary"
+                  value="move"
+                >
+                  Verschieben
+                </button>
+
+                ${materials.includes(type) ? `
+                  <button
+                    type="submit"
+                    class="button quiet"
+                    value="copy"
+                  >
+                    Kopieren
+                  </button>
+                ` : ''}
+
+                <button
+                  type="submit"
+                  class="button quiet"
+                  value="file"
+                >
+                  ${r.filed
+                    ? 'Zurückholen'
+                    : 'Im Ordner archivieren'}
+                </button>
+
+              </div>
+
+            </form>
+
+          </details>
+        `;
+      }).join('');
+
+      return panel(`
+        <div class="row between">
+
+          <h3>
+            ${labels[type]} (${rows.length})
+          </h3>
+
+          ${go(pages[target] + ' öffnen', target)}
+
+        </div>
+
+        ${type === 'grades'
+          ? '<p>Durchschnitt (ungewichtet): ' +
+            mean + '</p>'
+          : ''}
+
+        ${items || empty('Noch keine Einträge.')}
+      `);
+    }).join('');
+
+  return `
+    <div
+      class="stack"
+      data-current-school="${f.id}"
+    >
+
+      ${panel(`
+        <h2 tabindex="-1">
+          ${schoolHeading(f)}
+        </h2>
+
+        <p>${escape(f.description)}</p>
+
+        <small>
+          ${f.created
+            ? 'Erstellt am ' + escape(dateLabel(f.created))
+            : 'Aus vorhandenen Daten übernommen'}
+        </small>
+
+        <details>
+          <summary>Fach bearbeiten</summary>
+          ${schoolForm(f)}
+        </details>
+
+        <form data-goal="${escape(f.name)}">
+
+          <label>
+            Fachziel in XP · bisher ${xp} XP
+
+            <input
+              type="number"
+              name="goal"
+              min="10"
+              max="1000000"
+              step="10"
+              value="${goal || ''}"
+            >
+          </label>
+
+          ${goal ? `
+            <progress
+              aria-label="Fachziel"
+              max="${goal}"
+              value="${Math.min(xp, goal)}"
+            ></progress>
+          ` : ''}
+
+          <div>
+            ${submit('Fachziel speichern')}
+          </div>
+
+        </form>
+
+        ${button(
+          'Leeres Fach löschen',
+          `data-remove-school="${f.id}"`,
+          'danger'
+        )}
+      `)}
+
+      ${panel(`
+        <h3>Themenordner</h3>
+
+        <form data-school-topic>
+
+          <label>
+            Übergeordneter Ordner
+
+            <select name="parent">
+              ${choices('')}
+            </select>
+          </label>
+
+          ${input(
+            'Neuer Ordner',
+            'topic',
+            '',
+            'required maxlength="80"'
+          )}
+
+          <div>
+            ${submit('Ordner anlegen')}
+          </div>
+
+        </form>
+
+        <label>
+          Inhalte anzeigen
+
+          <select id="topic-filter">
+
+            <option value="*">
+              Alle aktiven Einträge
+            </option>
+
+            ${choices('*')}
+
+            <option value="archive">
+              Ordnerarchiv
+            </option>
+
+          </select>
+        </label>
+
+        <small>
+          Das Ordnerarchiv ändert nur diese Ansicht.
+          Aufgaben und Noten bleiben gültig.
+        </small>
+      `)}
+
+      ${parts}
+
+    </div>
+  `;
+}
+
+// =========================================
+// 7. ORDNER ÖFFNEN UND FILTERN
+// =========================================
+
+function openSchool(key) {
+  const box = $('school-detail');
+
+  const f = profile().school.find(
+    x => x.id === key
+  );
+
+  if (!box || !f) return;
+
+  box.innerHTML = schoolDetail(f);
+
+  filterSchool();
+
+  box.querySelector('h2').focus();
+}
+
+function filterSchool() {
+  const filter = $('topic-filter').value;
+
+  for (const row of $('school-detail')
+    .querySelectorAll('.school-entry')) {
+
+    row.hidden = filter === 'archive'
+      ? row.dataset.filed !== 'true'
+      : row.dataset.filed === 'true' ||
+        (
+          filter !== '*' &&
+          row.dataset.topic !== filter
+        );
+  }
+}
+
+$('view').addEventListener('change', e => {
+  if (e.target.id === 'topic-filter') {
+    filterSchool();
+  }
+});
+
+// =========================================
+// 8. FÄCHERSUCHE
+// =========================================
+
+$('view').addEventListener('input', e => {
+  if (e.target.id !== 'school-search') return;
+
+  const q = e.target.value.trim().toLowerCase();
+
+  let n = 0;
+
+  for (const tile of $('view')
+    .querySelectorAll('[data-school]')) {
+
+    const f = profile().school.find(
+      x => x.id === tile.dataset.school
+    );
+
+    const match = [
+      f.name,
+      f.teacher,
+      f.year,
+      f.description,
+      ...f.topics.map(t => t.name)
+    ].some(v =>
+      (v || '').toLowerCase().includes(q)
+    ) ||
+
+    Object.entries(schoolPages).some(
+      ([type, target]) =>
+        isVisible(target) &&
+        schoolRows(f, type).some(r =>
+          [
+            r.title,
+            r.body,
+            r.deck,
+            r.front,
+            r.back,
+            r.question,
+            r.work
+          ].some(v =>
+            typeof v === 'string' &&
+            v.toLowerCase().includes(q)
+          )
+        )
+    );
+
+    tile.hidden = !match;
+
+    if (match) n++;
+  }
+
+  if ($('school-archive')) {
+    $('school-archive').open = !!q;
+  }
+
+  $('school-count').textContent =
+    n + ' Treffer';
+});
+
+// =========================================
+// 9. FACH SPEICHERN
+// =========================================
+
+function schoolSave(key, change, reopen = true) {
+  if (!save(
+    (draft, p) =>
+      change(
+        p,
+        p.school.find(f => f.id === key)
+      ),
+    'Fachverwaltung gespeichert.'
+  )) return;
+
+  render();
+
+  if (reopen) openSchool(key);
+
+  return true;
+}
+
+// =========================================
+// 10. BUTTONS DER FACHVERWALTUNG
+// =========================================
+
+$('view').addEventListener('click', e => {
+  const d = e.target.closest('button')?.dataset;
+
+  if (!d) return;
+
+  if (d.openSchool) {
+    if (
+      page === 'home' &&
+      isVisible('folders')
+    ) {
+      window.addEventListener(
+        'hashchange',
+        () => openSchool(d.openSchool),
+        { once: true }
+      );
+
+      navigate('folders');
+    } else {
+      openSchool(d.openSchool);
+    }
+
+    return;
+  }
+
+  if (page !== 'folders') return;
+
+  const key =
+    d.star ||
+    d.archive ||
+    d.removeSchool;
+
+  const f = profile().school.find(
+    x => x.id === key
+  );
+
+  if (!f) return;
+
+  if (d.star || d.archive) {
+    const prop = d.star ? 'star' : 'archived';
+
+    return schoolSave(
+      key,
+      (_, item) => {
+        item[prop] = !item[prop];
+      },
+      false
+    );
+  }
+
+  const score =
+    profile().progress.subjects[subjectKey(f.name)];
+
+  if (
+    f.topics.length ||
+    score?.xp ||
+    score?.goal ||
+    Object.keys(schoolPages).some(
+      type => schoolRows(f, type).length
+    )
+  ) {
+    return announce(
+      'Dieses Fach enthält noch Ordner, Inhalte, XP oder Ziele. Nutze das Archiv.'
+    );
+  }
+
+  if (confirm(
+    'Leeres Fach „' +
+    f.name +
+    '“ samt Fachangaben löschen?'
+  )) {
+    schoolSave(key, p => {
+      p.school = p.school.filter(
+        x => x.id !== key
+      );
+
+      delete p.progress.subjects[
+        subjectKey(f.name)
+      ];
+    }, false);
+  }
+});
+
+// =========================================
+// 11. FORMULARE DER FACHVERWALTUNG
+// =========================================
+
+$('view').addEventListener('submit', e => {
+  const form = e.target;
+
+  if (
+    page !== 'folders' ||
+    !form.matches(
+      '[data-school-edit],[data-school-topic],[data-school-row]'
+    )
+  ) return;
+
+  e.preventDefault();
+
+  const values = Object.fromEntries(
+    new FormData(form)
+  );
+
+  const key =
+    form.dataset.schoolEdit ??
+    form.closest('[data-current-school]')
+      ?.dataset.currentSchool;
+
+  const f = profile().school.find(
+    x => x.id === key
+  );
+
+  if (form.hasAttribute('data-school-edit')) {
+    const name = text(values.name, 100);
+    const next = subjectKey(name);
+
+    if (
+      !name ||
+      profile().school.some(
+        x =>
+          x.id !== key &&
+          subjectKey(x.name) === next
+      )
+    ) {
+      return announce(
+        'Bitte einen eindeutigen Fachnamen eingeben.'
+      );
+    }
+
+    const old = f && subjectKey(f.name);
+
+    if (
+      old !== next &&
+      Object.hasOwn(
+        profile().progress.subjects,
+        next
+      )
+    ) {
+      return announce(
+        'Für diesen Namen existiert schon ein Fachziel.'
+      );
+    }
+
+    const newId = key || id();
+
+    const saved = schoolSave(
+      newId,
+      (p, item) => {
+        if (!item) {
+          item = {
+            id: newId,
+            created: today(),
+            topics: []
+          };
+
+          p.school.push(item);
+        } else if (item.name !== name) {
+          const scores = p.progress.subjects;
+
+          if (scores[old]) {
+            scores[next] = {
+              ...scores[old],
+              name
+            };
+
+            if (old !== next) {
+              delete scores[old];
+            }
+          }
+
+          for (const type of Object.keys(schoolPages)) {
+            for (const r of p.data[type]) {
+              if (r.subjectId === key) {
+                r.subject = name;
+              }
+            }
+          }
+        }
+
+        Object.assign(item, {
+          name,
+          teacher: text(values.teacher, 100),
+          year: text(values.year, 24),
+          description: text(values.description, 500),
+          icon: values.icon,
+          color: values.color
+        });
+      }
+    );
+
+    if (saved && f && f.name !== name) {
+      if (subjectKey(subjectFilter) === old) {
+        subjectFilter = name;
+      }
+
+      selectedDeck = '';
+
+      if (
+        quizMode.startsWith('own:') &&
+        subjectKey(quizMode.slice(4)) === old
+      ) {
+        quizMode = 'own:' + name;
+
+        if (quiz && !quiz.finished) {
+          quiz.title = name;
+        }
+      }
+    }
+
+    return;
+  }
+
+  if (!f) return;
+
+  if (form.hasAttribute('data-school-topic')) {
+    const name = text(values.topic, 80);
+    const parent = values.parent;
+
+    if (
+      !name ||
+      f.topics.some(
+        t =>
+          t.parent === parent &&
+          t.name.toLowerCase() === name.toLowerCase()
+      )
+    ) {
+      return announce(
+        'Bitte einen eindeutigen Ordnernamen eingeben.'
+      );
+    }
+
+    return schoolSave(
+      key,
+      (_, item) => item.topics.push({
+        id: id(),
+        name,
+        parent
+      })
+    );
+  }
+
+  const type = form.dataset.schoolRow;
+  const op = e.submitter?.value;
+
+  if (
+    !Object.hasOwn(schoolPages, type) ||
+    !isVisible(schoolPages[type]) ||
+    !['move', 'copy', 'file'].includes(op) ||
+    (op === 'copy' && !materials.includes(type))
+  ) return;
+
+  const dest = values.destination;
+  const other = dest.startsWith('to:');
+
+  const target = other
+    ? profile().school.find(
+        x =>
+          x.id === dest.slice(3) &&
+          !x.archived
+      )
+    : f;
+
+  if (
+    !target ||
+    (
+      !other &&
+      dest &&
+      !f.topics.some(t => t.id === dest)
+    )
+  ) return;
+
+  schoolSave(key, p => {
+    const list = p.data[type];
+
+    let row = list.find(
+      r =>
+        r.id === form.dataset.row &&
+        r.subjectId === key
+    );
+
+    if (!row) return;
+
+    if (op === 'file') {
+      row.filed = !row.filed;
+      return;
+    }
+
+    if (op === 'copy') {
+      row = {
+        ...row,
+        id: id()
+      };
+
+      list.unshift(row);
+    }
+
+    Object.assign(row, {
+      subject: target.name,
+      subjectId: target.id,
+      topicId: other ? '' : dest,
+      filed: false
+    });
+  });
+});
 // Diese Unterseiten haben keinen eigenen Navigationspunkt.
 pages.settings = 'Allgemeine Einstellungen';
 screens.settings = settingsScreen;
