@@ -5247,7 +5247,10 @@ function render() {
   // 11. SEITENINHALT ANZEIGEN
   // =========================================
 
-  $('view').innerHTML = content + hints;
+   $('view').innerHTML = content + hints;
+
+  // Gespeicherte Designfarbe in der Vorschau anzeigen.
+  updateColorPreview();
 
 
   // =========================================
@@ -5647,7 +5650,28 @@ function applyDesign() {
 // =========================================
 // DESIGN-EINSTELLUNGEN
 // =========================================
+// =========================================
+// STUDYPRO – AKTIVE FARBE ANZEIGEN
+// =========================================
 
+function updateColorPreview() {
+
+  // Ausgabefeld der Vorschau ermitteln.
+  const output = $('active-color-name');
+
+  // Nur auf der Einstellungsseite ausführen.
+  if (!output) return;
+
+  // Namen des ausgewählten Farbbuttons ermitteln.
+  const label = document.querySelector(
+    '#design-options .color-button:has(input:checked) .color-button-name'
+  );
+
+  // Aktuelle Farbe als Text anzeigen.
+  output.textContent =
+    label?.textContent.trim() || 'Keine Auswahl';
+
+}
 function designScreen() {
 
   const current =
