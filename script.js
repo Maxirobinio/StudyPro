@@ -3957,13 +3957,21 @@ function restoreProfiles(source) {
     // DESIGNEINSTELLUNGEN ÜBERPRÜFEN
     // =========================================
 
-       for (const key of [
+           for (const key of [
 
       'color',
 
       'shape',
 
       'modus',
+
+      'size',
+
+      'density',
+
+      'motion',
+
+      'contrast',
 
       'mascotName'
 
@@ -5297,11 +5305,17 @@ function route() {
 
   // Sanfter Seitenwechsel
 
-  if (
+   if (
+
     changed &&
+
+    document.documentElement.dataset.motion
+      !== 'reduziert' &&
+
     matchMedia(
       '(prefers-reduced-motion: no-preference)'
     ).matches
+
   ) {
 
     $('view').animate?.(
@@ -5685,6 +5699,90 @@ darkSystem.addEventListener('change', () => {
 
 });
 
+// =========================================
+// STUDYPRO – ERWEITERTE PERSONALISIERUNG
+// =========================================
+
+// Der jeweils erste Wert einer Gruppe
+// ist gleichzeitig der Standardwert.
+
+const accessOptions = [
+
+  // =========================================
+  // SCHRIFTGRÖSSE
+  // =========================================
+
+  [
+    'size',
+    'Schriftgröße',
+    [
+      'Standard',
+      'Klein',
+      'Groß',
+      'Sehr groß'
+    ]
+  ],
+
+
+  // =========================================
+  // ANSICHTSDICHTE
+  // =========================================
+
+  [
+    'density',
+    'Ansicht',
+    [
+      'Standard',
+      'Kompakt',
+      'Komfortabel'
+    ]
+  ],
+
+
+  // =========================================
+  // ANIMATIONEN UND BEWEGUNG
+  // =========================================
+
+  [
+    'motion',
+    'Bewegung',
+    [
+      'System',
+      'Reduziert'
+    ]
+  ],
+
+
+  // =========================================
+  // KONTRAST
+  // =========================================
+
+  [
+    'contrast',
+    'Kontrast',
+    [
+      'Standard',
+      'Erhöht'
+    ]
+  ]
+
+];
+
+
+// =========================================
+// ERLAUBTE DESIGNEINSTELLUNGEN
+// =========================================
+
+const designKeys = [
+
+  'color',
+  'shape',
+  'modus',
+
+  ...accessOptions.map(row => row[0])
+
+];
+
 
 // Gespeichertes Design anwenden
 
@@ -5693,6 +5791,32 @@ function applyDesign() {
   const settings = profile().settings;
 
   const root = document.documentElement;
+  // =========================================
+  // ERWEITERTE DESIGNEINSTELLUNGEN LADEN
+  // =========================================
+
+  for (const [key, , names] of accessOptions) {
+
+    // Erlaubte Werte ermitteln.
+
+    const values = names.map(
+      name => name.toLowerCase()
+    );
+
+
+    // Gespeicherten Wert überprüfen.
+    // Bei fehlenden oder ungültigen Werten
+    // automatisch den Standardwert verwenden.
+
+    root.dataset[key] =
+
+      values.includes(settings[key])
+
+        ? settings[key]
+
+        : values[0];
+
+  }
 
   root.dataset.color =
     settings.color || 'violett';
@@ -5803,6 +5927,34 @@ function updateDesignPreview() {
   $('active-mode-name').textContent =
     (mode === 'system' ? 'System · ' : '') +
     (isDark(mode) ? 'Dunkel' : 'Hell');
+  // =========================================
+  // ERWEITERTE DESIGNVORSCHAU
+  // =========================================
+
+  $('access-preview').textContent =
+
+    accessOptions.map(([key, title]) => {
+
+      // Aktuell ausgewählte Einstellung suchen.
+
+      const field = options.querySelector(
+        `input[name="${key}"]:checked`
+      );
+
+
+      // Sichtbare Bezeichnung übernehmen.
+
+      return title + ': ' + (
+
+        field
+          ?.closest('label')
+          ?.textContent.trim()
+
+        || '–'
+
+      );
+
+    }).join(' · ');
 
 }
 
@@ -5952,6 +6104,23 @@ function designScreen() {
         ])}
 
       </div>
+      ${accessOptions.map(([key, title, names]) => `
+
+        <fieldset class="access-group">
+
+          <legend>
+            ${title}
+          </legend>
+
+          <div class="row">
+
+            ${choices(key, names)}
+
+          </div>
+
+        </fieldset>
+
+      `).join('')}
 
     </div>
 
@@ -5966,6 +6135,11 @@ function designScreen() {
         Ecken: <strong id="active-shape-name"></strong>
                 <br>
         Darstellung: <strong id="active-mode-name"></strong>
+                <br>
+        <span
+          id="access-preview"
+          aria-live="polite"
+        ></span>
       </p>
 
       ${go('Zur Übersicht', 'home')}
@@ -5998,7 +6172,7 @@ $('view').addEventListener('input', event => {
       '#design-options input[type="radio"]:checked'
     ) &&
 
-      ['color', 'shape', 'modus'].includes(input.name)
+       designKeys.includes(input.name)
   ) {
 
     // =========================================
