@@ -42,52 +42,77 @@
 
   // Gespeicherte Daten überprüfen
 
+  // =========================================
+  // STUDYPRO – CLOUD-DATENVALIDIERUNG
+  // =========================================
+
   function validate(raw) {
 
-    const value = JSON.parse(raw);
+    try {
 
-    if (
-      !Array.isArray(value?.profiles) ||
-      !value.profiles.length ||
-      !value.profiles.some(
-        p => p.id === value.active
-      ) ||
-      new Set(
-        value.profiles.map(p => p.id)
-      ).size !== value.profiles.length
-    ) {
-      throw Error('format');
-    }
+      // =========================================
+      // DATENFORMAT ÜBERPRÜFEN
+      // =========================================
 
-    for (const p of value.profiles) {
+      if (typeof raw !== 'string') {
 
-      if (
-        !text(p.id) ||
-        !text(p.name) ||
-        !Number.isSafeInteger(p.progress?.xp) ||
-        !p.progress.days ||
-        typeof p.progress.days !== 'object' ||
+        throw new Error('format');
 
-        Object.values(p.progress.days).some(
-          day => !Array.isArray(day?.actions)
-        ) ||
-
-        types.some(type =>
-          !Array.isArray(p.data?.[type]) ||
-          p.data[type].some(
-            item => !cleanEntry(type, item)
-          )
-        )
-      ) {
-        throw Error('format');
       }
 
+
+      // =========================================
+      // CLOUD-SPEICHERSTAND LESEN
+      // =========================================
+
+      const parsed = JSON.parse(raw);
+
+
+      // =========================================
+      // ZENTRALE DATENPRÜFUNG VERWENDEN
+      // =========================================
+
+      // Verwendet dieselbe Prüfung wie
+      // die lokale Speicherung in script.js.
+      //
+      // Überprüft unter anderem:
+      //
+      // - Profilstruktur
+      // - Profilnamen
+      // - Profil-IDs
+      // - Aktives Profil
+      // - Lernzettel
+      // - Karteikarten
+      // - Aufgaben
+      // - Noten
+      // - Quizfragen
+      // - Quizversuche
+      // - Tagesfortschritt
+      // - Erfahrungspunkte
+      // - Fachziele
+      // - Doppelte IDs
+
+      const checked = decodeState(parsed);
+
+
+      // =========================================
+      // GEPRÜFTE DATEN ZURÜCKGEBEN
+      // =========================================
+
+      return checked;
+
+
+    } catch {
+
+      // Die vorhandene Fehlerbehandlung
+      // der Synchronisierung übernimmt
+      // die Anzeige der Fehlermeldung.
+
+      throw new Error('format');
+
     }
 
-    return value;
-
   }
-
   // Synchronisierung starten
 
   button.addEventListener('click', async () => {
