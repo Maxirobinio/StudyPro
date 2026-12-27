@@ -5067,6 +5067,644 @@ function gradeCard(card, grade, now = Date.now()) {
   );
 
 }
+// =========================================
+// 4. PROFESSIONELLE KARTEIKARTEN-LERNRUNDE
+// =========================================
+
+function cardRound() {
+
+  // Aktuelle Fach-, Stapel- und Suchfilter übernehmen
+
+  const pool = filteredCards();
+
+  if (!pool.length) {
+
+    return announce(
+
+      'Bitte zuerst Karten auswählen.'
+
+    );
+
+  }
+
+  // Dialogfenster erstellen
+
+  const d = document.createElement('dialog');
+
+  d.className = 'study-dialog';
+
+  d.style.overflowWrap = 'anywhere';
+
+  d.setAttribute(
+
+    'aria-label',
+
+    'Kartenrunde'
+
+  );
+
+  $('view').append(d);
+
+  // =========================================
+  // 5. KARTENSTATISTIKEN
+  // =========================================
+
+  const stats = pool.map(reviewOf);
+
+  const now = Date.now();
+
+  // Fällige Karten
+
+  const due = r =>
+
+    r.last > 0 && r.due <= now;
+
+  // Schwierige Karten
+
+  const hard = r =>
+
+    r.difficulty >= 2;
+
+  // Heute bereits neu gelernte Karten
+
+  const used = data().cards.filter(
+
+    c => reviewOf(c).firstDay === today()
+
+  ).length;
+
+  // Hilfsfunktion zum Zählen
+
+  const count = test =>
+
+    stats.filter(test).length;
+
+  // Richtige Antworten
+
+  const right = stats.reduce(
+
+    (s, r) => s + r.right,
+
+    0
+
+  );
+
+  // Gesamtanzahl aller Bewertungen
+
+  const total = right + stats.reduce(
+
+    (s, r) => s + r.wrong,
+
+    0
+
+  );
+
+  // Tageslimit für neue Karten
+
+  const quota = Math.max(
+
+    0,
+
+    10 - used
+
+  );
+
+  // =========================================
+  // 6. HILFSFUNKTIONEN
+  // =========================================
+
+  const b = (label, key) => button(
+
+    label,
+
+    'data-round="' + key + '"'
+
+  );
+
+  // Freitextantworten vereinheitlichen
+
+  const norm = s =>
+
+    s.normalize('NFC')
+
+      .trim()
+
+      .replace(/\s+/g, ' ')
+
+      .toLowerCase();
+
+  // Zufällige Reihenfolge
+
+  function mix(a) {
+
+    for (let i = a.length - 1; i > 0; i--) {
+
+      const j = Math.floor(
+
+        Math.random() * (i + 1)
+
+      );
+
+      [a[i], a[j]] = [a[j], a[i]];
+
+    }
+
+    return a;
+
+  }
+
+  // =========================================
+  // 7. AUSWAHLFENSTER
+  // =========================================
+
+  d.innerHTML = `
+
+    <form class="stack">
+
+      <h2>Kartenrunde</h2>
+
+      <small>
+
+        Neu: ${count(r => !r.last)}
+
+        · Geübt: ${count(r => r.last)}
+
+        · Fällig: ${count(due)}
+
+        · Schwierig: ${count(hard)}
+
+      </small>
+
+      <small>
+
+        Erfolgsquote:
+
+        ${total
+
+          ? Math.round(100 * right / total) + ' %'
+
+          : '–'}
+
+        · In den nächsten 24 Stunden fällig:
+
+        ${count(
+
+          r =>
+
+            r.due > now &&
+
+            r.due <= now + 86400000
+
+        )}
+
+      </small>
+
+      <label>
+
+        Auswahl
+
+        <select name="scope">
+
+          <option value="plan">
+
+            Fällige und neue Karten
+
+          </option>
+
+          <option value="due">
+
+            Nur fällige Karten
+
+          </option>
+
+          <option value="hard">
+
+            Nur schwierige Karten
+
+          </option>
+
+          <option value="all">
+
+            Alle ausgewählten Karten
+
+          </option>
+
+        </select>
+
+      </label>
+
+      <small>
+
+        Heute noch ${quota} neue Karten im Tagesplan.
+
+      </small>
+
+      <label>
+
+        Antwort
+
+        <select name="mode">
+
+          <option value="flip">
+
+            Umdrehen
+
+          </option>
+
+          <option value="text">
+
+            Freitext
+
+          </option>
+
+          <option value="choice">
+
+            Multiple Choice
+
+          </option>
+
+        </select>
+
+      </label>
+
+      <label class="check">
+
+        <input
+
+          type="checkbox"
+
+          name="reverse"
+
+        >
+
+        Rückseite zuerst
+
+      </label>
+
+      <label class="check">
+
+        <input
+
+          type="checkbox"
+
+          name="random"
+
+        >
+
+        Zufällige Reihenfolge
+
+      </label>
+
+      <small role="alert"></small>
+
+      <div class="row">
+
+        ${submit('Starten')}
+
+        ${b('Abbrechen', 'close')}
+
+      </div>
+
+    </form>
+
+  `;
+    // =========================================
+  // 8. LERNRUNDE VORBEREITEN
+  // =========================================
+
+  let queue;
+
+  let mode;
+
+  let front;
+
+  let back;
+
+  let start;
+
+  let xp;
+
+  let options;
+
+  let shown;
+
+  let index = 0;
+
+  let hits = 0;
+
+  const form = d.querySelector('form');
+
+  form.onsubmit = e => {
+
+    e.preventDefault();
+
+    e.stopPropagation();
+
+    const f = form.elements;
+
+    const scope = f.scope.value;
+
+    // Passende Karten auswählen
+
+    const pick = fn =>
+
+      pool.filter(
+
+        c => fn(reviewOf(c))
+
+      );
+
+    // =========================================
+    // 9. KARTENAUSWAHL FESTLEGEN
+    // =========================================
+
+    queue = scope === 'plan'
+
+      ? [
+
+          ...pick(due),
+
+          ...pick(
+
+            r => !r.last
+
+          ).slice(0, quota)
+
+        ]
+
+      : scope === 'all'
+
+        ? [...pool]
+
+        : pick(
+
+            scope === 'due'
+
+              ? due
+
+              : hard
+
+          );
+
+    // Keine passenden Karten vorhanden
+
+    if (!queue.length) {
+
+      form.querySelector(
+
+        'small[role=alert]'
+
+      ).textContent =
+
+        'Keine passenden Karten. Andere Auswahl wählen.';
+
+      return;
+
+    }
+
+    // Zufällige Reihenfolge aktivieren
+
+    if (f.random.checked) {
+
+      mix(queue);
+
+    }
+
+    // Lernmodus festlegen
+
+    mode = f.mode.value;
+
+    // Kartenrichtung festlegen
+
+    front = f.reverse.checked
+
+      ? 'back'
+
+      : 'front';
+
+    back = f.reverse.checked
+
+      ? 'front'
+
+      : 'back';
+
+    // Lernzeit starten
+
+    start = Date.now();
+
+    // Aktuelle Erfahrungspunkte merken
+
+    xp = profile().progress.xp;
+
+    // Erste Karte anzeigen
+
+    show();
+
+  };
+    // =========================================
+  // 10. KARTE ANZEIGEN
+  // =========================================
+
+  function show() {
+
+    shown = false;
+
+    const c = queue[index];
+
+    let input = b(
+
+      'Lösung anzeigen',
+
+      'show'
+
+    );
+
+    // =========================================
+    // 11. MULTIPLE-CHOICE-MODUS
+    // =========================================
+
+    if (mode === 'choice') {
+
+      const wrong = new Map();
+
+      // Falsche Antwortmöglichkeiten sammeln
+
+      for (const x of pool) {
+
+        if (
+
+          norm(x[front]) !== norm(c[front]) &&
+
+          norm(x[back]) !== norm(c[back])
+
+        ) {
+
+          wrong.set(
+
+            norm(x[back]),
+
+            x[back]
+
+          );
+
+        }
+
+      }
+
+      // Richtige Antwort und bis zu drei
+      // unterschiedliche falsche Antworten
+
+      options = mix([
+
+        c[back],
+
+        ...mix(
+
+          [...wrong.values()]
+
+        ).slice(0, 3)
+
+      ]);
+
+      // Antwortbuttons erzeugen
+
+      if (options.length > 1) {
+
+        input = options.map(
+
+          (v, i) => b(
+
+            v,
+
+            'opt' + i
+
+          )
+
+        ).join('');
+
+      }
+
+    }
+
+    // =========================================
+    // 12. FREITEXTMODUS
+    // =========================================
+
+    if (
+
+      mode === 'text' ||
+
+      (
+
+        mode === 'choice' &&
+
+        options.length < 2
+
+      )
+
+    ) {
+
+      input = `
+
+        <form class="stack">
+
+          <label>
+
+            Deine Antwort
+
+            <textarea
+
+              required
+
+              name="answer"
+
+            ></textarea>
+
+          </label>
+
+          ${submit('Prüfen')}
+
+        </form>
+
+      `;
+
+    }
+
+    // =========================================
+    // 13. LERNKARTE DARSTELLEN
+    // =========================================
+
+    d.innerHTML = `
+
+      <div class="stack">
+
+        <small>
+
+          ${index + 1} von ${queue.length}
+
+        </small>
+
+        <h3 class="pre">
+
+          ${escape(c[front])}
+
+        </h3>
+
+        <div
+
+          class="stack"
+
+          id="round-answer"
+
+        >
+
+          ${input}
+
+        </div>
+
+        ${b(
+
+          'Runde beenden',
+
+          'end'
+
+        )}
+
+      </div>
+
+    `;
+
+    // Freitextantwort überprüfen
+
+    const answer = d.querySelector('form');
+
+    if (answer) {
+
+      answer.onsubmit = e => {
+
+        e.preventDefault();
+
+        e.stopPropagation();
+
+        reveal(
+
+          answer.elements.answer.value
+
+        );
+
+      };
+
+    }
+
+    // Fokus setzen
+
+    d.querySelector(
+
+      'textarea,button'
+
+    )?.focus();
+
+  }
 function reviewOf(card) {
   const r = card.review;
 
