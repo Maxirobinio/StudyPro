@@ -5705,6 +5705,92 @@ function cardRound() {
     )?.focus();
 
   }
+    // =========================================
+  // 14. ANTWORT ÜBERPRÜFEN
+  // =========================================
+
+  function reveal(value) {
+
+    // Doppelte Auswertung verhindern
+
+    if (shown) return;
+
+    shown = true;
+
+    const solution = queue[index][back];
+
+    // Antwort vergleichen
+
+    const match = value === undefined
+
+      ? 'Selbst bewerten'
+
+      : norm(value) === norm(solution)
+
+        ? 'Treffer'
+
+        : 'Abweichung – bitte vergleichen';
+
+    // =========================================
+    // 15. LÖSUNG UND BEWERTUNG ANZEIGEN
+    // =========================================
+
+    d.querySelector(
+
+      '#round-answer'
+
+    ).innerHTML = `
+
+      <strong>
+
+        ${match}
+
+      </strong>
+
+      <p class="pre">
+
+        ${escape(solution)}
+
+      </p>
+
+      <div class="row">
+
+        ${[
+
+          'Falsch',
+
+          'Schwer',
+
+          'Gut',
+
+          'Einfach'
+
+        ].map(
+
+          (v, i) => b(
+
+            v,
+
+            'g' + i
+
+          )
+
+        ).join('')}
+
+      </div>
+
+      <small role="alert"></small>
+
+    `;
+
+    d.querySelector(
+
+      '[data-round="g0"]'
+
+    ).focus();
+
+  }
+  
 function reviewOf(card) {
   const r = card.review;
 
