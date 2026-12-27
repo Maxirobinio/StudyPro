@@ -3957,16 +3957,17 @@ function restoreProfiles(source) {
     // DESIGNEINSTELLUNGEN ÜBERPRÜFEN
     // =========================================
 
-    for (const key of [
+       for (const key of [
 
       'color',
 
       'shape',
 
+      'modus',
+
       'mascotName'
 
     ]) {
-
       checkStorage(
 
         p.settings[key] === undefined ||
@@ -5629,6 +5630,61 @@ function registerPage(key, label, screen) {
 // =========================================
 // STUDYPRO – DESIGNSYSTEM
 // =========================================
+// =========================================
+// STUDYPRO – HELL- UND DUNKELMODUS
+// =========================================
+
+// Aktuelle Systemeinstellung des Geräts lesen.
+
+const darkSystem = matchMedia(
+  '(prefers-color-scheme: dark)'
+);
+
+
+// =========================================
+// DUNKELMODUS ERMITTELN
+// =========================================
+
+function isDark(mode) {
+
+  return (
+
+    mode === 'dunkel' ||
+
+    (
+      mode === 'system' &&
+      darkSystem.matches
+    )
+
+  );
+
+}
+
+
+// =========================================
+// ÄNDERUNGEN DER SYSTEMEINSTELLUNG
+// =========================================
+
+darkSystem.addEventListener('change', () => {
+
+  // Nur automatisch wechseln, wenn der
+  // Benutzer den Systemmodus ausgewählt hat.
+
+  if (
+    document.documentElement.dataset.modus
+      === 'system'
+  ) {
+
+    // Darstellungsmodus aktualisieren.
+    applyDesign();
+
+    // Vorschautext aktualisieren.
+    updateDesignPreview();
+
+  }
+
+});
+
 
 // Gespeichertes Design anwenden
 
@@ -5643,6 +5699,42 @@ function applyDesign() {
 
   root.dataset.shape =
     settings.shape || 'standard';
+  // =========================================
+  // GESPEICHERTEN DARSTELLUNGSMODUS LADEN
+  // =========================================
+
+  root.dataset.modus =
+    ['hell', 'dunkel', 'system'].includes(settings.modus)
+      ? settings.modus
+      : 'hell';
+
+
+  // =========================================
+  // TATSÄCHLICHES FARBSCHEMA ANWENDEN
+  // =========================================
+
+  root.dataset.theme =
+    isDark(root.dataset.modus)
+      ? 'dark'
+      : 'light';
+
+
+  // =========================================
+  // MOBILE BROWSERFARBE ANPASSEN
+  // =========================================
+
+  const meta = document.querySelector(
+    'meta[name="theme-color"]'
+  );
+
+  if (meta) {
+
+    meta.content =
+      root.dataset.theme === 'dark'
+        ? '#111522'
+        : '#38235c';
+
+  }
 
 }
 
@@ -5700,6 +5792,17 @@ function updateDesignPreview() {
     shape
       ?.closest('label')
       ?.textContent.trim() || 'Keine Auswahl';
+  // =========================================
+  // AKTUELLEN DARSTELLUNGSMODUS ANZEIGEN
+  // =========================================
+
+  const mode = options.querySelector(
+    'input[name="modus"]:checked'
+  )?.value;
+
+  $('active-mode-name').textContent =
+    (mode === 'system' ? 'System · ' : '') +
+    (isDark(mode) ? 'Dunkel' : 'Hell');
 
 }
 
@@ -5809,6 +5912,28 @@ function designScreen() {
         }).join('')}
 
       </div>
+      <strong id="mode-title">
+        Darstellung
+      </strong>
+
+      <div
+        class="row"
+        role="radiogroup"
+        aria-labelledby="mode-title"
+      >
+
+        ${choices('modus', [
+          'Hell',
+          'Dunkel',
+          'System'
+        ])}
+
+      </div>
+
+      <small>
+        System folgt automatisch der Einstellung
+        deines Geräts.
+      </small>
 
       <strong id="shape-title">
         Ecken
@@ -5839,6 +5964,8 @@ function designScreen() {
         Aktive Farbe: <strong id="active-color-name"></strong>
         <br>
         Ecken: <strong id="active-shape-name"></strong>
+                <br>
+        Darstellung: <strong id="active-mode-name"></strong>
       </p>
 
       ${go('Zur Übersicht', 'home')}
@@ -5871,8 +5998,7 @@ $('view').addEventListener('input', event => {
       '#design-options input[type="radio"]:checked'
     ) &&
 
-    ['color', 'shape'].includes(input.name)
-
+      ['color', 'shape', 'modus'].includes(input.name)
   ) {
 
     // =========================================
@@ -5903,7 +6029,7 @@ $('view').addEventListener('change', event => {
   }
 
   if (
-    !['color', 'shape'].includes(input.name)
+        !['color', 'shape', 'modus'].includes(input.name)
   ) {
     return;
   }
