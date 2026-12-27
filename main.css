@@ -2051,3 +2051,828 @@ button[data-letter] {
   #mascot-form .owl { justify-self:center; }
   .buddy .owl { width:60px; }
 }
+/* =========================================
+   STUDYPRO 1.3.0
+   FEHLERBEHANDLUNG UND BENUTZERFEEDBACK
+   ========================================= */
+
+
+/* =========================================
+   1. ZENTRALE STATUSFARBEN
+   ========================================= */
+
+:root {
+
+  --status-success: #116348;
+
+  --status-success-bg: #e8f8ef;
+
+  --status-success-border: #b6e5cb;
+
+
+  --status-error: #a51d32;
+
+  --status-error-bg: #fff0f2;
+
+  --status-error-border: #fac1ca;
+
+
+  --status-warning: #855000;
+
+  --status-warning-bg: #fff5df;
+
+  --status-warning-border: #f3d599;
+
+
+  --status-info: #284ba1;
+
+  --status-info-bg: #edf3ff;
+
+  --status-info-border: #c9d9fb;
+
+
+  --status-shadow:
+
+    0 16px 42px rgba(25, 30, 55, 0.16),
+
+    0 3px 8px rgba(25, 30, 55, 0.06);
+
+}
+
+
+/* =========================================
+   2. MODERNE BENACHRICHTIGUNGEN
+   ========================================= */
+
+#notice {
+
+  position: fixed;
+
+  right: 24px;
+
+  bottom: max(
+
+    24px,
+
+    env(safe-area-inset-bottom)
+
+  );
+
+  z-index: 1000;
+
+
+  width: fit-content;
+
+  max-width: min(
+
+    420px,
+
+    calc(100vw - 48px)
+
+  );
+
+
+  padding: 16px 20px;
+
+
+  border: 1px solid var(--status-info-border);
+
+  border-left: 5px solid var(--status-info);
+
+
+  border-radius: 18px;
+
+
+  background: var(--status-info-bg);
+
+  color: var(--status-info);
+
+
+  box-shadow: var(--status-shadow);
+
+
+  font-size: 0.95rem;
+
+  font-weight: 650;
+
+  line-height: 1.55;
+
+
+  overflow-wrap: anywhere;
+
+
+  pointer-events: none;
+
+}
+
+
+/* Leere Nachrichten ausblenden */
+
+#notice:empty {
+
+  display: none;
+
+}
+
+
+/* =========================================
+   3. ERFOLGSMELDUNGEN
+   ========================================= */
+
+#notice[data-kind="success"] {
+
+  background: var(--status-success-bg);
+
+  color: var(--status-success);
+
+
+  border-color: var(--status-success-border);
+
+  border-left-color: var(--status-success);
+
+}
+
+
+#notice[data-kind="success"]::before {
+
+  content: "✓";
+
+  display: inline-block;
+
+  margin-right: 9px;
+
+  font-size: 1.1rem;
+
+  font-weight: 800;
+
+}
+
+
+/* =========================================
+   4. FEHLERMELDUNGEN
+   ========================================= */
+
+#notice[data-kind="error"] {
+
+  background: var(--status-error-bg);
+
+  color: var(--status-error);
+
+
+  border-color: var(--status-error-border);
+
+  border-left-color: var(--status-error);
+
+}
+
+
+#notice[data-kind="error"]::before {
+
+  content: "!";
+
+  display: inline-grid;
+
+  place-items: center;
+
+
+  width: 21px;
+
+  height: 21px;
+
+
+  margin-right: 9px;
+
+
+  border-radius: 50%;
+
+
+  background: var(--status-error);
+
+  color: #ffffff;
+
+
+  font-size: 0.83rem;
+
+  font-weight: 800;
+
+}
+
+
+/* =========================================
+   5. WARNUNGEN
+   ========================================= */
+
+#notice[data-kind="warning"] {
+
+  background: var(--status-warning-bg);
+
+  color: var(--status-warning);
+
+
+  border-color: var(--status-warning-border);
+
+  border-left-color: var(--status-warning);
+
+}
+
+
+#notice[data-kind="warning"]::before {
+
+  content: "⚠";
+
+  margin-right: 9px;
+
+  font-weight: 800;
+
+}
+
+
+/* =========================================
+   6. INFORMATIONSMELDUNGEN
+   ========================================= */
+
+#notice[data-kind="info"] {
+
+  background: var(--status-info-bg);
+
+  color: var(--status-info);
+
+
+  border-color: var(--status-info-border);
+
+  border-left-color: var(--status-info);
+
+}
+
+
+#notice[data-kind="info"]::before {
+
+  content: "i";
+
+  display: inline-grid;
+
+  place-items: center;
+
+
+  width: 21px;
+
+  height: 21px;
+
+
+  margin-right: 9px;
+
+
+  border-radius: 50%;
+
+
+  background: var(--status-info);
+
+  color: #ffffff;
+
+
+  font-size: 0.85rem;
+
+  font-weight: 800;
+
+}
+
+
+/* =========================================
+   7. OFFLINE-HINWEIS
+   ========================================= */
+
+.study-network {
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 12px;
+
+
+  margin-bottom: 20px;
+
+  padding: 15px 18px;
+
+
+  background: var(--status-warning-bg);
+
+  color: var(--status-warning);
+
+
+  border: 1px solid var(--status-warning-border);
+
+  border-radius: 16px;
+
+
+  font-size: 0.94rem;
+
+  line-height: 1.55;
+
+  font-weight: 650;
+
+}
+
+
+.study-network:empty {
+
+  display: none;
+
+}
+
+
+.study-network:not(:empty)::before {
+
+  content: "";
+
+  display: block;
+
+  flex-shrink: 0;
+
+
+  width: 10px;
+
+  height: 10px;
+
+
+  border-radius: 50%;
+
+
+  background: #d97706;
+
+
+  box-shadow:
+
+    0 0 0 5px rgba(217, 119, 6, 0.12);
+
+}
+
+
+/* =========================================
+   8. LADEANZEIGE BEIM DATEIIMPORT
+   ========================================= */
+
+.study-loading {
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: flex-start;
+
+
+  gap: 12px;
+
+
+  margin: 12px 0;
+
+  padding: 14px 16px;
+
+
+  border: 1px solid var(--line);
+
+  border-radius: 15px;
+
+
+  background: var(--pale);
+
+  color: var(--purple);
+
+
+  font-size: 0.95rem;
+
+  font-weight: 650;
+
+}
+
+
+/* =========================================
+   9. LADEKREIS
+   ========================================= */
+
+.study-loading::before,
+
+#account-session
+.button:disabled:not(#account-logout)::before {
+
+  content: "";
+
+  display: inline-block;
+
+  flex-shrink: 0;
+
+
+  width: 18px;
+
+  height: 18px;
+
+
+  box-sizing: border-box;
+
+
+  border: 2px solid currentColor;
+
+  border-right-color: transparent;
+
+
+  border-radius: 50%;
+
+}
+
+
+/* =========================================
+   10. DEAKTIVIERTE ELEMENTE
+   ========================================= */
+
+.button:disabled,
+
+button:disabled,
+
+input:disabled,
+
+select:disabled,
+
+textarea:disabled {
+
+  cursor: not-allowed;
+
+  opacity: 0.65;
+
+}
+
+
+.button:disabled {
+
+  transform: none;
+
+  box-shadow: none;
+
+}
+
+
+/* =========================================
+   11. SYNCHRONISIERUNG LÄUFT
+   ========================================= */
+
+#account-session
+.button:disabled:not(#account-logout) {
+
+  display: inline-flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  gap: 10px;
+
+  cursor: progress;
+
+}
+
+
+/* =========================================
+   12. FIREBASE-STATUSMELDUNGEN
+   ========================================= */
+
+#account-session p[role="status"] {
+
+  margin: 8px 0;
+
+  padding: 13px 15px;
+
+
+  border-radius: 14px;
+
+
+  font-size: 0.91rem;
+
+  font-weight: 600;
+
+  line-height: 1.5;
+
+
+  overflow-wrap: anywhere;
+
+}
+
+
+#account-session p[role="status"]:empty {
+
+  display: none;
+
+}
+
+
+#account-session
+p[role="status"][data-kind="error"] {
+
+  color: var(--status-error);
+
+  background: var(--status-error-bg);
+
+  border: 1px solid var(--status-error-border);
+
+}
+
+
+#account-session
+p[role="status"][data-kind="warning"] {
+
+  color: var(--status-warning);
+
+  background: var(--status-warning-bg);
+
+  border: 1px solid var(--status-warning-border);
+
+}
+
+
+#account-session
+p[role="status"][data-kind="info"] {
+
+  color: var(--status-info);
+
+  background: var(--status-info-bg);
+
+  border: 1px solid var(--status-info-border);
+
+}
+
+
+/* =========================================
+   13. ANIMATIONEN
+   ========================================= */
+
+@media (prefers-reduced-motion: no-preference) {
+
+
+  /* Benachrichtigungen einblenden */
+
+  #notice:not(:empty) {
+
+    animation:
+
+      studypro-notice-in 250ms
+
+      cubic-bezier(0.2, 0.8, 0.2, 1)
+
+      both;
+
+  }
+
+
+  /* Offline-Hinweis einblenden */
+
+  .study-network:not(:empty) {
+
+    animation:
+
+      studypro-network-in 220ms ease-out both;
+
+  }
+
+
+  /* Ladekreis drehen */
+
+  .study-loading::before,
+
+  #account-session
+  .button:disabled:not(#account-logout)::before {
+
+    animation:
+
+      studypro-loading-spin 750ms linear infinite;
+
+  }
+
+
+  /* Dezente Übergänge */
+
+  .button,
+
+  input,
+
+  select,
+
+  textarea {
+
+    transition:
+
+      background-color 180ms ease,
+
+      border-color 180ms ease,
+
+      opacity 180ms ease,
+
+      box-shadow 180ms ease,
+
+      transform 180ms ease;
+
+  }
+
+}
+
+
+/* =========================================
+   14. KEYFRAMES
+   ========================================= */
+
+@keyframes studypro-notice-in {
+
+  from {
+
+    opacity: 0;
+
+    transform:
+
+      translateY(14px)
+
+      scale(0.98);
+
+  }
+
+
+  to {
+
+    opacity: 1;
+
+    transform:
+
+      translateY(0)
+
+      scale(1);
+
+  }
+
+}
+
+
+@keyframes studypro-network-in {
+
+  from {
+
+    opacity: 0;
+
+    transform: translateY(-8px);
+
+  }
+
+
+  to {
+
+    opacity: 1;
+
+    transform: translateY(0);
+
+  }
+
+}
+
+
+@keyframes studypro-loading-spin {
+
+  from {
+
+    transform: rotate(0deg);
+
+  }
+
+
+  to {
+
+    transform: rotate(360deg);
+
+  }
+
+}
+
+
+/* =========================================
+   15. IPAD UND TABLETS
+   ========================================= */
+
+@media (max-width: 1100px) {
+
+  #notice {
+
+    right: 20px;
+
+    bottom: max(
+
+      20px,
+
+      env(safe-area-inset-bottom)
+
+    );
+
+    max-width: min(
+
+      400px,
+
+      calc(100vw - 40px)
+
+    );
+
+  }
+
+}
+
+
+/* =========================================
+   16. HANDY UND SCHMALE IPAD-FENSTER
+   ========================================= */
+
+@media (max-width: 699px) {
+
+  #notice {
+
+    left: 14px;
+
+    right: 14px;
+
+
+    bottom: max(
+
+      16px,
+
+      env(safe-area-inset-bottom)
+
+    );
+
+
+    width: auto;
+
+    max-width: none;
+
+
+    padding: 15px 17px;
+
+
+    border-radius: 16px;
+
+    border-left-width: 4px;
+
+
+    font-size: 0.92rem;
+
+    line-height: 1.5;
+
+  }
+
+
+  .study-network {
+
+    gap: 12px;
+
+    padding: 13px 15px;
+
+    border-radius: 14px;
+
+
+    font-size: 0.9rem;
+
+  }
+
+
+  .study-loading {
+
+    padding: 12px 14px;
+
+    font-size: 0.91rem;
+
+  }
+
+
+  #account-session p[role="status"] {
+
+    padding: 12px 14px;
+
+    font-size: 0.9rem;
+
+  }
+
+}
+
+
+/* =========================================
+   17. REDUZIERTE BEWEGUNG
+   ========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+  #notice,
+
+  .study-network,
+
+  .study-loading::before,
+
+  #account-session
+  .button:disabled:not(#account-logout)::before {
+
+    animation: none;
+
+    transition: none;
+
+  }
+
+}
