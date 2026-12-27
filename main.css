@@ -4403,3 +4403,349 @@ html[data-motion="reduziert"]
   min-height: 44px;
 
 }
+/* =========================================
+   STUDYPRO – PROFESSIONELLER LERNZETTEL-EDITOR
+   ========================================= */
+
+/* =========================================
+   1. GRUNDSTRUKTUR
+   ========================================= */
+
+.notebook,
+#writing,
+#writing form,
+.paper-grid > *,
+#notes-list {
+  min-width: 0;
+}
+
+#writing form {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* =========================================
+   2. WERKZEUGLEISTE
+   ========================================= */
+
+.note-tools {
+  gap: 5px;
+}
+
+.note-tools .button {
+  padding: 6px 10px;
+  min-height: 44px;
+  font-size: 0.9rem;
+}
+
+/* =========================================
+   3. EDITOR UND LIVE-VORSCHAU
+   ========================================= */
+
+.paper-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(
+      auto-fit,
+      minmax(min(100%, 19rem), 1fr)
+    );
+
+  gap: 14px;
+}
+
+.paper-grid label {
+  align-content: start;
+}
+
+#writing textarea {
+  min-height: 18rem;
+  line-height: 1.55;
+}
+
+#proof {
+  border: 1px solid var(--line);
+
+  padding: 16px;
+
+  border-radius: var(--corner, 12px);
+}
+
+.paper,
+#proof {
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+
+.paper p {
+  white-space: pre-wrap;
+}
+
+/* =========================================
+   4. ÜBERSCHRIFTEN
+   ========================================= */
+
+.paper :is(h3, h4, h5) {
+  margin: 0.7em 0 0.3em;
+}
+
+.paper h3 {
+  font-size: 1.5rem;
+}
+
+.paper h4 {
+  font-size: 1.25rem;
+}
+
+.paper h5 {
+  font-size: 1.05rem;
+}
+
+/* =========================================
+   5. ZITATE
+   ========================================= */
+
+.paper blockquote {
+  margin: 10px 0;
+
+  padding: 10px;
+
+  border-inline-start:
+    4px solid var(--purple);
+
+  background: var(--pale);
+}
+
+/* =========================================
+   6. CODEBLÖCKE
+   ========================================= */
+
+.paper pre {
+  white-space: pre-wrap;
+
+  padding: 12px;
+
+  background: var(--background);
+}
+
+/* =========================================
+   7. TABELLEN
+   ========================================= */
+
+.paper-table {
+  overflow: auto;
+}
+
+.paper table {
+  border-collapse: collapse;
+
+  width: 100%;
+}
+
+.paper :is(td, th) {
+  border: 1px solid var(--line);
+
+  padding: 6px;
+
+  text-align: left;
+}
+
+/* =========================================
+   8. LINKS UND TEXTMARKER
+   ========================================= */
+
+.paper a {
+  color: inherit;
+
+  text-decoration: underline;
+}
+
+.paper mark {
+  background: #ffdf73;
+
+  color: #231a00;
+}
+
+/* =========================================
+   9. TEXTFARBEN IM HELLMODUS
+   ========================================= */
+
+.paper .ink-rot {
+  color: #a51b36;
+}
+
+.paper .ink-grün {
+  color: #096548;
+}
+
+.paper .ink-blau {
+  color: #1648ac;
+}
+
+.paper .ink-violett {
+  color: #6333b1;
+}
+
+/* =========================================
+   10. TEXTFARBEN IM DUNKELMODUS
+   ========================================= */
+
+html[data-theme="dark"] .paper .ink-rot {
+  color: #ffb1b8;
+}
+
+html[data-theme="dark"] .paper .ink-grün {
+  color: #8ee9b7;
+}
+
+html[data-theme="dark"] .paper .ink-blau {
+  color: #a7d6ff;
+}
+
+html[data-theme="dark"] .paper .ink-violett {
+  color: #dac0ff;
+}
+
+/* =========================================
+   11. VOLLBILDMODUS
+   ========================================= */
+
+#writing.note-full {
+  position: fixed;
+
+  inset: 0;
+
+  z-index: 100;
+
+  overflow: auto;
+
+  border-radius: 0;
+}
+
+/* =========================================
+   12. LESEMODUS
+   ========================================= */
+
+#writing.reading form > :not(
+  .paper-grid,
+  .note-tools
+),
+
+#writing.reading .paper-grid label,
+
+#writing.reading [data-tool]:not(
+  [data-tool="Lesemodus"]
+) {
+  display: none;
+}
+
+#writing.reading #proof {
+  max-width: 72ch;
+
+  margin: auto;
+
+  width: 100%;
+}
+
+/* =========================================
+   13. DRUCKANSICHT UND PDF
+   ========================================= */
+
+@media print {
+
+  body:has(#proof) :is(
+    .sidebar,
+    .topbar,
+    #notice,
+    #writing > :not(form),
+    .notebook > :not(#writing),
+    #writing form > :not(.paper-grid),
+    .paper-grid label
+  ) {
+    display: none !important;
+  }
+
+  body:has(#proof) :is(
+    .shell,
+    main,
+    #view,
+    .notebook,
+    #writing,
+    #writing form,
+    .paper-grid,
+    #proof
+  ) {
+    display: block;
+
+    position: static;
+
+    padding: 0;
+
+    margin: 0;
+
+    border: 0;
+
+    box-shadow: none;
+
+    background: white;
+
+    color: black;
+
+    width: 100%;
+
+    max-width: none;
+
+    overflow: visible;
+  }
+
+  #proof * {
+    color: black !important;
+
+    background: white !important;
+  }
+}
+
+/* =========================================
+   14. BILDER
+   ========================================= */
+
+.note-photo {
+  display: block;
+
+  max-width: 100%;
+
+  max-height: 55vh;
+
+  object-fit: contain;
+
+  margin: 12px auto;
+}
+
+#writing details,
+
+#writing input[type="file"] {
+  min-width: 0;
+
+  max-width: 100%;
+}
+
+/* =========================================
+   15. VORSCHAUFENSTER FÜR LERNINHALTE
+   ========================================= */
+
+.study-dialog {
+  color: inherit;
+
+  background: var(--surface, Canvas);
+
+  width: min(92vw, 32rem);
+
+  border: 1px solid var(--line);
+
+  border-radius: 16px;
+
+  padding: 1.2rem;
+}
+
+.study-dialog::backdrop {
+  background: #12132899;
+}
