@@ -6029,7 +6029,7 @@ $('view').addEventListener('change', event => {
   }
 
   if (
-        !['color', 'shape', 'modus'].includes(input.name)
+       !designKeys.includes(input.name)
   ) {
     return;
   }
