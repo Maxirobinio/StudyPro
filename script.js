@@ -1544,11 +1544,243 @@ const data = () => profile().data;
 const getEntry = (type, key) => data()[type].find(item => item.id === key);
 const subjects = entries => [...new Set(entries.map(entry => entry.subject))].sort((a, b) => a.localeCompare(b, 'de'));
 
-function announce(message) {
-  $('notice').textContent = message;
+// =========================================
+// STUDYPRO – ZENTRALES NACHRICHTENSYSTEM
+// =========================================
+
+// Unterstützte Nachrichtentypen:
+//
+// info     = Allgemeine Information
+// success  = Erfolgreiche Aktion
+// warning  = Warnung
+// error    = Fehler
+
+
+function announce(message, kind = 'info') {
+
+  // =========================================
+  // NACHRICHTENELEMENT ERMITTELN
+  // =========================================
+
+  const box = $('notice');
+
+
+  if (!box) {
+
+    return;
+
+  }
+
+
+  // =========================================
+  // VORHERIGEN TIMER ENTFERNEN
+  // =========================================
+
   clearTimeout(timer);
-  timer = setTimeout(() => { $('notice').textContent = ''; }, 5000);
+
+
+  // =========================================
+  // NACHRICHTENTYP FESTLEGEN
+  // =========================================
+
+  box.dataset.kind = kind;
+
+
+  // Nachrichten ausschließlich als Text
+  // in die Benutzeroberfläche einsetzen.
+
+  box.textContent = message;
+
+
+  // =========================================
+  // AUTOMATISCHES AUSBLENDEN
+  // =========================================
+
+  timer = setTimeout(
+
+    () => {
+
+      box.textContent = '';
+
+    },
+
+    kind === 'error'
+
+      ? 12000
+
+      : 5500
+
+  );
+
 }
+
+
+// =========================================
+// STUDYPRO – INTERNETSTATUS ERSTELLEN
+// =========================================
+
+const networkStatus = document.createElement('div');
+
+
+networkStatus.className = 'study-network';
+
+
+networkStatus.setAttribute(
+
+  'role',
+
+  'status'
+
+);
+
+
+// Die Internetanzeige oberhalb des
+// aktuellen Seiteninhalts einfügen.
+
+$('view').before(networkStatus);
+
+
+// =========================================
+// STUDYPRO – INTERNETVERBINDUNG ERKENNEN
+// =========================================
+
+function updateConnection() {
+
+  const offline = navigator.onLine === false;
+
+
+  // Der Offline-Hinweis bleibt sichtbar,
+  // solange der Browser offline meldet.
+
+  networkStatus.textContent = offline
+
+    ? 'Offline · Lokales Lernen bleibt möglich. Cloud-Abgleich braucht Internet.'
+
+    : '';
+
+}
+
+
+// =========================================
+// STATUS BEIM START ÜBERPRÜFEN
+// =========================================
+
+updateConnection();
+
+
+// =========================================
+// INTERNETVERBINDUNG VERLOREN
+// =========================================
+
+window.addEventListener(
+
+  'offline',
+
+  updateConnection
+
+);
+
+
+// =========================================
+// INTERNETVERBINDUNG WIEDERHERGESTELLT
+// =========================================
+
+window.addEventListener('online', () => {
+
+  // Offline-Hinweis entfernen.
+
+  updateConnection();
+
+
+  // Nutzer über wiederhergestellte
+  // Internetverbindung informieren.
+
+  announce(
+
+    'Wieder online. Du kannst die Synchronisierung erneut starten.',
+
+    'info'
+
+  );
+
+});
+
+
+// =========================================
+// STUDYPRO – UNERWARTETE FEHLER BEHANDELN
+// =========================================
+
+function reportUnexpected() {
+
+  // Keine privaten Lerninhalte, Passwörter
+  // oder technischen Fehlerdetails anzeigen.
+
+  const message =
+
+    'Unerwarteter Fehler. Sichere offene Eingaben und lade die Seite neu.';
+
+
+  // =========================================
+  // GEÖFFNETES KONTOFENSTER ERKENNEN
+  // =========================================
+
+  const dialog = $('account-dialog');
+
+
+  if (
+
+    dialog?.open &&
+
+    $('account-message')
+
+  ) {
+
+    $('account-message').textContent = message;
+
+
+  } else {
+
+    // =========================================
+    // ALLGEMEINE FEHLERMELDUNG
+    // =========================================
+
+    announce(
+
+      message,
+
+      'error'
+
+    );
+
+  }
+
+}
+
+
+// =========================================
+// UNBEHANDELTE JAVASCRIPT-FEHLER
+// =========================================
+
+window.addEventListener(
+
+  'error',
+
+  reportUnexpected
+
+);
+
+
+// =========================================
+// UNBEHANDELTE ASYNCHRONE FEHLER
+// =========================================
+
+window.addEventListener(
+
+  'unhandledrejection',
+
+  reportUnexpected
+
+);
 
 // Tägliches Lernziel
 
@@ -1905,15 +2137,24 @@ function save(change, message, activity = null) {
     // FEHLERBEHANDLUNG
     // =========================================
 
+       // =========================================
+    // STUDYPRO – SPEICHERFEHLER
+    // =========================================
+
     announce(
 
-      error.name === 'QuotaExceededError'
+      error?.name === 'QuotaExceededError'
 
         ? 'Speicher voll. Änderung nicht gespeichert. Sichere deine Eingabe.'
 
-        : 'Speichern fehlgeschlagen. Der vorherige Stand bleibt erhalten.'
+        : 'Speichern fehlgeschlagen. Sichere deine Eingabe und prüfe den Speicher.',
+
+      'error'
 
     );
+
+
+    // Fehlgeschlagene Speicherung melden.
 
     return false;
 
@@ -1926,9 +2167,16 @@ function save(change, message, activity = null) {
 
   if (message) {
 
-    announce(message);
+    announce(
+
+      message,
+
+      'success'
+
+    );
 
   }
+
 
   return true;
 
@@ -4127,9 +4375,27 @@ function importEntries(payload) {
 // STUDYPRO – DATEI EINLESEN
 // =========================================
 
+// =========================================
+// STUDYPRO – IMPORTSTATUS
+// =========================================
+
+// Verhindert mehrere gleichzeitig laufende
+// Dateiimporte.
+
+let importRunning = false;
+
+
+// =========================================
+// STUDYPRO – SICHERER DATEIIMPORT
+// =========================================
+
 async function importFile(file) {
 
-  if (!file) {
+  // =========================================
+  // DATEIAUSWAHL ÜBERPRÜFEN
+  // =========================================
+
+  if (!file || importRunning) {
 
     return;
 
@@ -4144,7 +4410,9 @@ async function importFile(file) {
 
     return announce(
 
-      'Speichern ist gesperrt.'
+      'Speichern ist gesperrt.',
+
+      'error'
 
     );
 
@@ -4152,7 +4420,7 @@ async function importFile(file) {
 
 
   // =========================================
-  // AKTUELLEN ZUSTAND MERKEN
+  // AKTUELLEN SPEICHERZUSTAND MERKEN
   // =========================================
 
   const target = state;
@@ -4160,10 +4428,61 @@ async function importFile(file) {
   const key = storageKey;
 
 
+  // =========================================
+  // DATEIAUSWAHL ERMITTELN
+  // =========================================
+
+  const input = $('import-file');
+
+
+  // =========================================
+  // DOPPELTE IMPORTVORGÄNGE VERHINDERN
+  // =========================================
+
+  importRunning = true;
+
+
+  if (input) {
+
+    input.disabled = true;
+
+  }
+
+
+  // =========================================
+  // LADEANZEIGE ERSTELLEN
+  // =========================================
+
+  const progress = document.createElement('p');
+
+
+  progress.className = 'study-loading';
+
+
+  progress.setAttribute(
+
+    'role',
+
+    'status'
+
+  );
+
+
+  progress.textContent =
+
+    'Datei wird geprüft …';
+
+
+  // Die Ladeanzeige unmittelbar vor dem
+  // Dateiauswahlfeld einfügen.
+
+  input?.before(progress);
+
+
   try {
 
     // =========================================
-    // DATEI EINLESEN UND JSON VERARBEITEN
+    // DATEI EINLESEN
     // =========================================
 
     const payload = JSON.parse(
@@ -4180,7 +4499,7 @@ async function importFile(file) {
 
 
     // =========================================
-    // PROFIL- UND KONTOWECHSEL ERKENNEN
+    // PROFIL- UND SEITENWECHSEL ERKENNEN
     // =========================================
 
     if (
@@ -4195,7 +4514,9 @@ async function importFile(file) {
 
       return announce(
 
-        'Profil oder Ansicht geändert. Bitte Datei erneut auswählen.'
+        'Profil oder Ansicht geändert. Wähle die Datei erneut.',
+
+        'warning'
 
       );
 
@@ -4203,7 +4524,7 @@ async function importFile(file) {
 
 
     // =========================================
-    // DATEISTRUKTUR ÜBERPRÜFEN
+    // DATEISTRUKTUR VALIDIEREN
     // =========================================
 
     checkStorage(
@@ -4237,7 +4558,7 @@ async function importFile(file) {
     } else {
 
       // =========================================
-      // LERNMATERIAL ODER ÄLTERE SICHERUNG
+      // LERNMATERIAL UND ÄLTERE SICHERUNGEN
       // =========================================
 
       importEntries(payload);
@@ -4248,19 +4569,46 @@ async function importFile(file) {
   } catch {
 
     // =========================================
-    // FEHLERBEHANDLUNG
+    // FEHLERHAFTE DATEI
     // =========================================
 
     announce(
 
-      'Datei unlesbar, unvollständig oder nicht unterstützt.'
+      'Import fehlgeschlagen. Prüfe Dateiformat und Version.',
+
+      'error'
 
     );
+
+
+  } finally {
+
+    // =========================================
+    // IMPORTSTATUS ZURÜCKSETZEN
+    // =========================================
+
+    // Dieser Abschnitt wird auch bei einem
+    // Fehler oder Abbruch ausgeführt.
+
+    importRunning = false;
+
+
+    // Ladeanzeige entfernen.
+
+    progress.remove();
+
+
+    // Dateiauswahl wieder aktivieren.
+
+    if (input) {
+
+      input.disabled = false;
+
+    }
 
   }
 
 }
-
 function profilesScreen() {
   return `<div class="columns">
     ${panel(`<h2>Meine Profile</h2>
