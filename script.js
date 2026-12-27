@@ -587,7 +587,15 @@ function prepareProfile(item) {
     ...item,
 
     name: text(item.name, 50),
+    school: schoolIndex(
 
+      item.school,
+
+      entries,
+
+      subjects
+
+    ),
     data: entries,
 
     settings,
@@ -2352,9 +2360,17 @@ function dashboard() {
 
   const scores = Object.values(subjects)
 
-    .filter(subject =>
+       .filter(subject =>
 
-      subject.goal || subject.xp
+      (subject.goal || subject.xp) &&
+
+      !profile().school.some(f =>
+
+        f.archived &&
+
+        f.id === subject.subjectId
+
+      )
 
     )
 
@@ -3047,7 +3063,7 @@ function dashboard() {
 
         }
 
-
+        ${schoolHome()}
         ${go('Alle Fachziele', 'goals')}
 
       `)}
