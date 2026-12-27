@@ -2547,76 +2547,223 @@ function filteredCards() {
   );
 
 }
+// =========================================
+// STUDYPRO – KARTEIKARTEN-LERNANSICHT
+// =========================================
+
 function cardStage() {
+
+  // =========================================
+  // 1. GEFILTERTE KARTEIKARTEN ERMITTELN
+  // =========================================
+
   const cards = filteredCards();
-  if (!cards.length) return empty('Für diese Auswahl gibt es keine Karten.');
-  cardIndex = Math.min(cardIndex, cards.length - 1);
+
+
+  // =========================================
+  // 2. LEERE AUSWAHL BEHANDELN
+  // =========================================
+
+  if (!cards.length) {
+
+    return empty(
+
+      'Für diese Auswahl gibt es keine Karten.'
+
+    );
+
+  }
+
+
+  // =========================================
+  // 3. GÜLTIGE KARTENPOSITION SICHERSTELLEN
+  // =========================================
+
+  // Der Kartenindex darf weder negativ sein
+  // noch außerhalb der Kartenliste liegen.
+
+  cardIndex = Math.max(
+
+    0,
+
+    Math.min(
+
+      cardIndex,
+
+      cards.length - 1
+
+    )
+
+  );
+
+
+  // =========================================
+  // 4. AKTUELLE KARTE ERMITTELN
+  // =========================================
+
   const card = cards[cardIndex];
-  const disabled = cards.length < 2 ? 'disabled' : '';
+
+
+  // Bei nur einer Karte die Navigation
+  // zur vorherigen und nächsten Karte sperren.
+
+  const disabled = cards.length < 2
+
+    ? 'disabled'
+
+    : '';
+
+
+  // =========================================
+  // 5. ANGEZEIGTE KARTENSEITE
+  // =========================================
+
+  const side = flipped
+
+    ? 'Antwort'
+
+    : 'Frage';
+
+
+  // =========================================
+  // 6. KORREKTE SPRACHE ERMITTELN
+  // =========================================
+
+  const language = cardLanguage(
+
+    flipped
+
+      ? card.backLang
+
+      : card.frontLang
+
+  );
+
+
+  // =========================================
+  // 7. KARTENINHALT ERMITTELN
+  // =========================================
+
+  const content = flipped
+
+    ? card.back
+
+    : card.front;
+
+
+  // =========================================
+  // 8. ÜBERSCHRIFT UND FORTSCHRITT
+  // =========================================
+
+  const heading =
+
+    side +
+
+    ' · ' +
+
+    (cardIndex + 1) +
+
+    ' von ' +
+
+    cards.length;
+
+
+  // =========================================
+  // 9. HTML OHNE UNNÖTIGE LEERZEILEN
+  // =========================================
+
+  // Überschrift separat erzeugen, damit
+  // keine Einrückungen und Leerzeilen aus
+  // dem JavaScript-Quellcode sichtbar werden.
+
+  const label =
+
+    '<small>' +
+
+    escape(heading) +
+
+    '</small>';
+
+
+  // Vom Benutzer eingegebene Zeilenumbrüche
+  // im Lerninhalt bleiben erhalten.
+
+  const body =
+
+    '<span dir="auto" lang="' +
+
+    escape(language) +
+
+    '">' +
+
+    escape(content) +
+
+    '</span>';
+
+
+  // =========================================
+  // 10. KARTEIKARTE UND BEDIENELEMENTE
+  // =========================================
 
   return `
-    <button class="flash" type="button" data-action="flip">
-          <small>
 
-        ${flipped ? 'Antwort' : 'Frage'}
-
-        ·
-
-        ${cardIndex + 1} von ${cards.length}
-
-      </small>
-
-
-      <span
-
-        dir="auto"
-
-        lang="${cardLanguage(
-
-          flipped
-
-            ? card.backLang
-
-            : card.frontLang
-
-        )}"
-
-      >
-
-        ${escape(
-
-          flipped
-
-            ? card.back
-
-            : card.front
-
-        )}
-
-      </span>
-
-    </button>
+    <button class="flash" type="button" data-action="flip">${label}${body}</button>
 
 
     <div class="row">
 
       ${action(
+
         'Vorlesen',
+
         'read-card'
+
       )}
+
 
       ${action(
+
         'Stopp',
+
         'stop-card'
+
       )}
 
     </div>
+
+
     <div class="row">
-      ${button('Zurück', `data-action="previous-card" ${disabled}`)}
-      ${action('Umdrehen', 'flip')}
-      ${button('Weiter', `data-action="next-card" ${disabled}`)}
+
+      ${button(
+
+        'Zurück',
+
+        `data-action="previous-card" ${disabled}`
+
+      )}
+
+
+      ${action(
+
+        'Umdrehen',
+
+        'flip'
+
+      )}
+
+
+      ${button(
+
+        'Weiter',
+
+        `data-action="next-card" ${disabled}`
+
+      )}
+
     </div>
+
   `;
+
 }
 
 // =========================================
@@ -4523,8 +4670,8 @@ async function importFile(file) {
     }
 
 
-    // =========================================
-    // DATEISTRUKTUR VALIDIEREN
+       // =========================================
+    // STUDYPRO – DATEISTRUKTUR VALIDIEREN
     // =========================================
 
     checkStorage(
@@ -4535,18 +4682,223 @@ async function importFile(file) {
 
 
     // =========================================
-    // VOLLSTÄNDIGE PROFILSICHERUNG
+    // DATEITYP ERMITTELN
     // =========================================
 
-    if (
+    const fullBackup =
 
       payload.app === 'StudyPro' &&
 
       payload.version === 3 &&
 
-      payload.kind === 'profile-backup'
+      payload.kind === 'profile-backup';
 
-    ) {
+
+    // =========================================
+    // ECHTE KALENDERDATEN ÜBERPRÜFEN
+    // =========================================
+
+    function realDate(value) {
+
+      // Das Datum muss ein Text im Format
+      // JJJJ-MM-TT sein.
+
+      if (
+
+        typeof value !== 'string' ||
+
+        !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+
+        value.startsWith('0000-')
+
+      ) {
+
+        return false;
+
+      }
+
+
+      // =========================================
+      // DATUM ZEITZONENUNABHÄNGIG EINLESEN
+      // =========================================
+
+      const parsed = new Date(
+
+        value + 'T00:00:00Z'
+
+      );
+
+
+      // =========================================
+      // KALENDERDATUM VERGLEICHEN
+      // =========================================
+
+      // JavaScript kann ein ungültiges Datum
+      // automatisch auf einen anderen Tag
+      // verschieben.
+      //
+      // Durch den Vergleich mit dem ursprünglichen
+      // Datum werden solche Abweichungen erkannt.
+
+      return (
+
+        Number.isFinite(
+
+          parsed.getTime()
+
+        ) &&
+
+        parsed.toISOString().slice(0, 10)
+
+          === value
+
+      );
+
+    }
+
+
+    // =========================================
+    // DATUMSANGABEN DER LERNINHALTE PRÜFEN
+    // =========================================
+
+    function validDates(entries) {
+
+      checkStorage(
+
+        isRecord(entries)
+
+      );
+
+
+      // =========================================
+      // AUFGABEN UND QUIZVERSUCHE ERMITTELN
+      // =========================================
+
+      const tasks = entries.tasks ?? [];
+
+      const results = entries.results ?? [];
+
+
+      checkStorage(
+
+        Array.isArray(tasks) &&
+
+        Array.isArray(results)
+
+      );
+
+
+      // =========================================
+      // AUFGABENTERMINE ÜBERPRÜFEN
+      // =========================================
+
+      // Aufgaben dürfen weiterhin auch ohne
+      // Termin gespeichert und importiert werden.
+
+      return tasks.every(
+
+        task =>
+
+          isRecord(task) &&
+
+          (
+
+            task.date == null ||
+
+            task.date === '' ||
+
+            realDate(task.date)
+
+          )
+
+      )
+
+
+      // =========================================
+      // QUIZVERSUCHE ÜBERPRÜFEN
+      // =========================================
+
+      && results.every(
+
+        result =>
+
+          isRecord(result) &&
+
+          realDate(result.date)
+
+      );
+
+    }
+
+
+    // =========================================
+    // VOLLSTÄNDIGE PROFILSICHERUNG
+    // =========================================
+
+    if (fullBackup) {
+
+      // =========================================
+      // PROFILLISTE ÜBERPRÜFEN
+      // =========================================
+
+      checkStorage(
+
+        Array.isArray(payload.data?.profiles)
+
+      );
+
+
+      // =========================================
+      // JEDES GESICHERTE PROFIL ÜBERPRÜFEN
+      // =========================================
+
+      for (const saved of payload.data.profiles) {
+
+        checkStorage(
+
+          isRecord(saved)
+
+        );
+
+
+        // =========================================
+        // AUFGABEN, QUIZ UND TAGESFORTSCHRITTE
+        // =========================================
+
+        if (
+
+          !validDates(saved.data) ||
+
+          !Object.keys(
+
+            saved.progress?.days ?? {}
+
+          ).every(realDate)
+
+        ) {
+
+          // Der gesamte Import wird vor dem
+          // Speichern abgebrochen.
+
+          return announce(
+
+            'Ungültiges Datum in der Sicherung. Kein Profil importiert.',
+
+            'error'
+
+          );
+
+        }
+
+      }
+
+
+      // =========================================
+      // PROFILSICHERUNG WIEDERHERSTELLEN
+      // =========================================
+
+      // Bestehende Wiederherstellungsfunktion
+      // aus Schritt 3 weiterverwenden.
 
       restoreProfiles(
 
@@ -4559,6 +4911,36 @@ async function importFile(file) {
 
       // =========================================
       // LERNMATERIAL UND ÄLTERE SICHERUNGEN
+      // =========================================
+
+      const entries =
+
+        payload.app === 'StudyPro'
+
+          ? payload.data
+
+          : payload;
+
+
+      // =========================================
+      // DATUMSANGABEN ÜBERPRÜFEN
+      // =========================================
+
+      if (!validDates(entries)) {
+
+        return announce(
+
+          'Ungültiges Aufgaben- oder Quizdatum. Import abgebrochen.',
+
+          'error'
+
+        );
+
+      }
+
+
+      // =========================================
+      // GEPRÜFTE LERNINHALTE IMPORTIEREN
       // =========================================
 
       importEntries(payload);
