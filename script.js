@@ -1712,48 +1712,22 @@ window.addEventListener('online', () => {
 
 function reportUnexpected() {
 
-  // Keine privaten Lerninhalte, Passwörter
-  // oder technischen Fehlerdetails anzeigen.
-
+  // Keine privaten Informationen anzeigen.
   const message =
-
     'Unerwarteter Fehler. Sichere offene Eingaben und lade die Seite neu.';
 
-
-  // =========================================
-  // GEÖFFNETES KONTOFENSTER ERKENNEN
-  // =========================================
-
+  // Kontofenster und Nachrichtenfeld ermitteln.
   const dialog = $('account-dialog');
+  const accountMessage = $('account-message');
 
-
-  if (
-
-    dialog?.open &&
-
-    $('account-message')
-
-  ) {
-
-    $('account-message').textContent = message;
-
-
-  } else {
-
-    // =========================================
-    // ALLGEMEINE FEHLERMELDUNG
-    // =========================================
-
-    announce(
-
-      message,
-
-      'error'
-
-    );
-
+  // Fehler direkt im geöffneten Kontofenster anzeigen.
+  if (dialog?.open && accountMessage) {
+    accountMessage.textContent = message;
+    return;
   }
 
+  // Allgemeine Fehlermeldung anzeigen.
+  announce(message, 'error');
 }
 
 
@@ -1762,11 +1736,8 @@ function reportUnexpected() {
 // =========================================
 
 window.addEventListener(
-
   'error',
-
   reportUnexpected
-
 );
 
 
@@ -1775,13 +1746,9 @@ window.addEventListener(
 // =========================================
 
 window.addEventListener(
-
   'unhandledrejection',
-
   reportUnexpected
-
 );
-
 // Tägliches Lernziel
 
 const dailyGoal = 3;
