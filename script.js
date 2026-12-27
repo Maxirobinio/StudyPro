@@ -5790,7 +5790,247 @@ function cardRound() {
     ).focus();
 
   }
-  
+    // =========================================
+  // 16. LERNRUNDE ABSCHLIESSEN
+  // =========================================
+
+  function finish() {
+
+    // Lernzeit berechnen
+
+    const seconds = Math.round(
+
+      (Date.now() - start) / 1000
+
+    );
+
+    // Ergebnisfenster darstellen
+
+    d.innerHTML = `
+
+      <div class="stack">
+
+        <h2>Rundenergebnis</h2>
+
+        <p>
+
+          ${index} bewertet
+
+          ·
+
+          ${hits} richtig
+
+          ·
+
+          ${index
+
+            ? Math.round(
+
+                100 * hits / index
+
+              ) + ' %'
+
+            : '–'}
+
+        </p>
+
+        <p>
+
+          ${seconds} Sekunden
+
+          ·
+
+          +${profile().progress.xp - xp} XP
+
+        </p>
+
+        <p>
+
+          ${hits < index
+
+            ? 'Übe die schwierigen Karten erneut.'
+
+            : 'Prüfe als Nächstes den Tagesplan.'}
+
+        </p>
+
+        ${b(
+
+          'Schließen',
+
+          'close'
+
+        )}
+
+      </div>
+
+    `;
+
+  }
+    // =========================================
+  // 17. BUTTONS DER LERNRUNDE
+  // =========================================
+
+  d.onclick = e => {
+
+    const key = e.target
+
+      .closest('[data-round]')
+
+      ?.dataset.round;
+
+    if (!key) return;
+
+    // Dialog schließen
+
+    if (key === 'close') {
+
+      return d.close();
+
+    }
+
+    // Lernrunde vorzeitig beenden
+
+    if (key === 'end') {
+
+      return finish();
+
+    }
+
+    // Lösung anzeigen
+
+    if (key === 'show') {
+
+      return reveal();
+
+    }
+
+    // Multiple-Choice-Antwort auswählen
+
+    if (/^opt[0-3]$/.test(key)) {
+
+      return reveal(
+
+        options[Number(key[3])]
+
+      );
+
+    }
+
+    // =========================================
+    // 18. BEWERTUNG SPEICHERN
+    // =========================================
+
+    if (
+
+      !shown ||
+
+      !/^g[0-3]$/.test(key)
+
+    ) {
+
+      return;
+
+    }
+
+    const grade = Number(key[1]);
+
+    // Zentrale Bewertungsfunktion verwenden
+
+    if (!gradeCard(
+
+      queue[index],
+
+      grade
+
+    )) {
+
+      d.querySelector(
+
+        '[role=alert]'
+
+      ).textContent =
+
+        'Speichern fehlgeschlagen. Speicherhinweis beachten.';
+
+      return;
+
+    }
+
+    // Richtige Antworten zählen
+
+    hits += Number(grade > 0);
+
+    // Nächste Karte
+
+    index++;
+
+    // Lernrunde abschließen oder fortsetzen
+
+    if (index === queue.length) {
+
+      finish();
+
+    } else {
+
+      show();
+
+    }
+
+  };
+
+  // =========================================
+  // 19. DIALOG SCHLIESSEN
+  // =========================================
+
+  d.onclose = () => {
+
+    d.remove();
+
+    // Normale Karteikartenansicht aktualisieren
+
+    if (
+
+      page === 'cards' &&
+
+      $('card-stage')
+
+    ) {
+
+      flipped = false;
+
+      $('card-stage').innerHTML = cardStage();
+
+    }
+
+  };
+
+  // Dialog öffnen
+
+  d.showModal();
+
+}
+
+// =========================================
+// 20. STARTBUTTON REGISTRIEREN
+// =========================================
+
+$('view').addEventListener('click', e => {
+
+  if (
+
+    page === 'cards' &&
+
+    e.target.closest('#start-round')
+
+  ) {
+
+    cardRound();
+
+  }
+
+});
+
 function reviewOf(card) {
   const r = card.review;
 
