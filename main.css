@@ -3340,3 +3340,281 @@ p[role="status"][data-kind="info"] {
   }
 
 }
+/* =========================================
+   STUDYPRO – DUNKELMODUS
+   ========================================= */
+
+html[data-theme="dark"] {
+
+  color-scheme: dark;
+
+
+  /* ======================================
+     GRUNDFARBEN
+     ====================================== */
+
+  --background: #111522;
+  --surface: #1d2334;
+  --text: #f3f5ff;
+  --muted: #bec7dc;
+  --line: #48536c;
+
+
+  /* ======================================
+     DYNAMISCHE AKZENTFARBEN
+     ====================================== */
+
+  --pale: color-mix(
+    in srgb,
+    var(--purple) 23%,
+    var(--surface)
+  );
+
+  --ink: color-mix(
+    in srgb,
+    var(--purple) 30%,
+    white
+  );
+
+
+  /* ======================================
+     STATUSFARBEN
+     ====================================== */
+
+  --status-success: #93ebc1;
+  --status-success-bg: #10392f;
+
+  --status-error: #ffb6c4;
+  --status-error-bg: #481e30;
+
+  --status-warning: #ffdb91;
+  --status-warning-bg: #403015;
+
+  --status-info: #b6d6ff;
+  --status-info-bg: #183253;
+
+  background: var(--background);
+
+
+  /* ======================================
+     NAVIGATION UND OBERFLÄCHEN
+     ====================================== */
+
+  & .sidebar,
+  & .button.quiet,
+  & #chat,
+  & .tile {
+
+    background: var(--surface);
+    color: var(--text);
+
+  }
+
+
+  /* ======================================
+     ÜBERSICHTSKARTEN
+     ====================================== */
+
+  & .tile strong {
+
+    color: color-mix(
+      in srgb,
+      var(--accent) 35%,
+      white
+    );
+
+  }
+
+
+  & .tile small,
+  & .nav-button {
+
+    color: var(--muted);
+
+  }
+
+
+  /* ======================================
+     FORMULARE UND EINGABEFELDER
+     ====================================== */
+
+  & :is(
+    input:not([type="radio"], [type="checkbox"]),
+    textarea,
+    select
+  ) {
+
+    background: var(--background);
+    color: var(--text);
+    border-color: #7986a3;
+
+  }
+
+
+  & ::placeholder {
+
+    color: var(--muted);
+
+  }
+
+
+  /* ======================================
+     TASTATURBEDIENUNG
+     ====================================== */
+
+  & :focus-visible {
+
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+
+  }
+
+
+  & :is(input, progress) {
+
+    accent-color: var(--ink);
+
+  }
+
+
+  /* ======================================
+     NAVIGATION UND AKZENTTEXTE
+     ====================================== */
+
+  & .nav-button[aria-current="page"],
+  & .nav-button:hover,
+  & .button.secondary,
+  & .pill,
+  & .buddy strong,
+  & .owl,
+  & .study-loading,
+  & #brand-home:hover,
+  & #library-list summary,
+  & button[data-letter]:not(:hover),
+  & .choice-row:has(:checked),
+  & .design-choice:has(:checked) {
+
+    color: var(--ink);
+
+  }
+
+
+  /* ======================================
+     AUSGEWÄHLTE DESIGNEINSTELLUNGEN
+     ====================================== */
+
+  & .design-choice:has(:checked) {
+
+    border-color: var(--ink);
+
+  }
+
+
+  /* ======================================
+     FARBUTTONS
+     ====================================== */
+
+  & .color-button:not(:has(:checked)) {
+
+    background: color-mix(
+      in srgb,
+      var(--purple) 25%,
+      var(--surface)
+    );
+
+    color: color-mix(
+      in srgb,
+      var(--purple) 25%,
+      white
+    );
+
+  }
+
+
+  & .color-button:has(:checked) {
+
+    border-color: white;
+
+  }
+
+
+  & .color-button:has(:focus-visible) {
+
+    outline-color: white;
+
+  }
+
+
+  /* ======================================
+     DESIGNVORSCHAU
+     ====================================== */
+
+  & .hero .button.secondary {
+
+    background: var(--surface);
+    color: var(--text);
+
+  }
+
+
+  /* ======================================
+     KARTEIKARTEN
+     ====================================== */
+
+  & #deck-list .button[aria-pressed="true"] {
+
+    color: white;
+
+  }
+
+
+  /* ======================================
+     PROFILVERWALTUNG
+     ====================================== */
+
+  & #remove-avatar {
+
+    color: var(--status-error);
+
+  }
+
+
+  /* ======================================
+     LÖSCHBUTTONS UND FALSCHE ANTWORTEN
+     ====================================== */
+
+  & .button.danger,
+  & .answers .wrong {
+
+    color: var(--status-error);
+    background: var(--status-error-bg);
+
+  }
+
+
+  /* ======================================
+     RICHTIGE QUIZANTWORTEN
+     ====================================== */
+
+  & .answers .right {
+
+    color: var(--status-success);
+    background: var(--status-success-bg);
+
+  }
+
+
+  /* ======================================
+     STATUS- UND FEHLERMELDUNGEN
+     ====================================== */
+
+  & #notice:is(
+    [data-kind="error"],
+    [data-kind="info"]
+  )::before {
+
+    color: var(--background);
+
+  }
+
+}
