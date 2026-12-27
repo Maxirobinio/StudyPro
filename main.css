@@ -3871,3 +3871,270 @@ html[data-motion="reduziert"]
   transform: none !important;
 
 }
+/* =========================================
+   STUDYPRO – PROFESSIONELLE NAVIGATION
+   ========================================= */
+
+
+/* =========================================
+   LOGOBEREICH
+   ========================================= */
+
+.sidebar .brand {
+
+  flex-wrap: wrap;
+
+}
+
+
+/* =========================================
+   MENÜBUTTON
+   ========================================= */
+
+#nav-toggle {
+
+  min-width: 44px;
+  min-height: 44px;
+
+}
+
+
+/* =========================================
+   HAUPTNAVIGATION
+   ========================================= */
+
+#nav:not([hidden]) {
+
+  display: grid;
+
+  grid-template-columns: 1fr;
+
+  gap: 14px;
+
+}
+
+
+/* =========================================
+   NAVIGATIONSGRUPPEN
+   ========================================= */
+
+.nav-group:not([hidden]) {
+
+  display: grid;
+
+  gap: 4px;
+
+  min-width: 0;
+
+}
+
+
+/* =========================================
+   GRUPPENÜBERSCHRIFTEN
+   ========================================= */
+
+.nav-group > strong {
+
+  color: var(--muted);
+
+  font-size: .85rem;
+
+  padding: 0 8px;
+
+}
+
+
+/* =========================================
+   NAVIGATIONSBUTTONS
+   ========================================= */
+
+#nav .nav-button:not([hidden]) {
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 10px;
+
+  min-height: 44px;
+
+  min-width: 0;
+
+  margin: 0;
+
+  font-size: .95rem;
+
+  overflow-wrap: anywhere;
+
+}
+
+
+/* =========================================
+   SVG-SYMBOLE
+   ========================================= */
+
+#nav svg {
+
+  flex: none;
+
+  width: 22px;
+  height: 22px;
+
+  fill: none;
+
+  stroke: currentColor;
+
+  stroke-width: 1.8;
+
+  stroke-linejoin: round;
+
+  stroke-linecap: round;
+
+}
+
+
+/* =========================================
+   AKTIVER NAVIGATIONSPUNKT
+   ========================================= */
+
+#nav .nav-button[aria-current="page"] {
+
+  box-shadow: inset 4px 0 currentColor;
+
+}
+
+
+/* =========================================
+   TASTATURBEDIENUNG
+   ========================================= */
+
+#nav .nav-button:focus-visible {
+
+  outline: 3px solid var(--text);
+
+}
+
+
+/* =========================================
+   DESKTOP UND GROSSE BILDSCHIRME
+   ========================================= */
+
+@media (min-width: 1101px) {
+
+
+  /* Normale Sidebar */
+
+  .shell {
+
+    grid-template-columns:
+      16rem minmax(0, 1fr);
+
+  }
+
+
+  /* =======================================
+     EINGEKLAPPTE SIDEBAR
+     ======================================= */
+
+  .shell.nav-small {
+
+    grid-template-columns:
+      84px minmax(0, 1fr);
+
+  }
+
+
+  /* Logo und Menübutton untereinander */
+
+  .nav-small .brand {
+
+    flex-direction: column;
+
+  }
+
+
+  /* Schriftzug ausblenden */
+
+  .nav-small #brand-home {
+
+    font-size: 0;
+
+    gap: 0;
+
+  }
+
+
+  /* Symbol weiterhin anzeigen */
+
+  .nav-small #brand-home span {
+
+    font-size: 1.25rem;
+
+  }
+
+
+  /* Menübutton zentrieren */
+
+  .nav-small #nav-toggle {
+
+    margin: 0;
+
+  }
+
+
+  /* Gruppenüberschriften und Beschriftungen
+     in der Symbolansicht ausblenden */
+
+  .nav-small .nav-group > strong,
+
+  .nav-small .nav-button span {
+
+    display: none;
+
+  }
+
+
+  /* Symbole zentrieren */
+
+  .nav-small #nav .nav-button {
+
+    justify-content: center;
+
+    padding: 8px;
+
+  }
+
+}
+
+
+/* =========================================
+   TABLETS UND SMARTPHONES
+   ========================================= */
+
+@media (max-width: 1100px) {
+
+
+  /* Flexible Anordnung der Menüpunkte */
+
+  #nav .nav-group:not([hidden]) {
+
+    grid-template-columns:
+
+      repeat(
+        auto-fit,
+        minmax(min(100%, 12rem), 1fr)
+      );
+
+  }
+
+
+  /* Gruppenüberschriften über die
+     vollständige Breite anzeigen */
+
+  .nav-group > strong {
+
+    grid-column: 1 / -1;
+
+  }
+
+}
