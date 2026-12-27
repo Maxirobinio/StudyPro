@@ -4138,3 +4138,88 @@ html[data-motion="reduziert"]
   }
 
 }
+/* =========================================
+   STUDYPRO – INTELLIGENTES DASHBOARD
+   ========================================= */
+
+
+/* =========================================
+   DASHBOARD-GRUNDSTRUKTUR
+   ========================================= */
+
+.dashboard-grid {
+
+  align-items: stretch;
+
+}
+
+
+/* =========================================
+   DASHBOARD-KARTEN
+   ========================================= */
+
+.dashboard-grid > .panel {
+
+  align-content: start;
+
+}
+
+
+/* =========================================
+   SCHNELLZUGRIFFE
+   ========================================= */
+
+.dashboard-grid .row > .button {
+
+  flex: 1 1 10rem;
+
+}
+
+
+/* =========================================
+   LERNAKTIVITÄTEN DER LETZTEN SIEBEN TAGE
+   ========================================= */
+
+.activity-day {
+
+  display: grid;
+
+  grid-template-columns:
+
+    auto
+
+    minmax(0, 1fr)
+
+    auto;
+
+  align-items: center;
+
+  gap: .75rem;
+
+  font-variant-numeric: tabular-nums;
+
+}
+
+
+/* =========================================
+   FORTSCHRITTSBALKEN
+   ========================================= */
+
+.activity-day progress {
+
+  min-width: 0;
+
+  width: 100%;
+
+}
+
+
+/* =========================================
+   RESPONSIVE ÜBERSICHTSKARTEN
+   ========================================= */
+
+#view .home-top + .tiles .tile {
+
+  flex: 1 1 10rem;
+
+}
