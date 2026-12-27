@@ -37,25 +37,128 @@ const today = () => new Date().toLocaleDateString('sv-SE');
 const dateLabel = value => value ? value.split('-').reverse().join('.') : 'Ohne Termin';
 const number = value => value.toLocaleString('de-DE', { maximumFractionDigits: 2 });
 
+// =========================================
+// STUDYPRO – SPEICHERÜBERWACHUNG
+// =========================================
+
+// Der letzte erfolgreich geladene oder
+// gespeicherte Originalzustand.
+//
+// undefined = Speicherung gesperrt
+// null      = Noch kein Speicherstand
+// String    = Vorhandener Speicherstand
+
 let lastSnapshot;
 
-function read(key) {
-  try {
-    const raw = localStorage.getItem(key);
 
-    if (key === storageKey) {
-      lastSnapshot = raw;
-    }
+// =========================================
+// DAUERHAFTE SPEICHERWARNUNG ERSTELLEN
+// =========================================
 
-    return JSON.parse(raw ?? 'null');
+const storageWarning = document.createElement('p');
 
-  } catch {
-    if (key === storageKey) {
-      lastSnapshot = undefined;
-    }
 
-    return null;
+storageWarning.className = 'item';
+
+
+storageWarning.setAttribute(
+
+  'role',
+
+  'alert'
+
+);
+
+
+storageWarning.hidden = true;
+
+
+// Warnung oberhalb des eigentlichen
+// Seiteninhalts einfügen.
+
+$('view').before(storageWarning);
+
+
+// =========================================
+// SPEICHERUNG SPERREN
+// =========================================
+
+function lockStorage(reason) {
+
+  // Speichervorgänge verhindern.
+
+  lastSnapshot = undefined;
+
+
+  // Verständliche Fehlermeldung anzeigen.
+
+  storageWarning.textContent =
+
+    reason +
+
+    ' Speichern und Synchronisieren sind gesperrt. ' +
+
+    'Kopiere offene Eingaben und lade die Seite neu. ' +
+
+    'Lösche keine Browserdaten.';
+
+
+  // Die Warnung bleibt dauerhaft sichtbar,
+  // bis der Speicherstand neu geladen wird.
+
+  storageWarning.hidden = false;
+
+}
+
+
+// =========================================
+// DATENOBJEKTE ÜBERPRÜFEN
+// =========================================
+
+function isRecord(value) {
+
+  return (
+
+    value !== null &&
+
+    typeof value === 'object' &&
+
+    !Array.isArray(value)
+
+  );
+
+}
+
+
+// =========================================
+// ERFAHRUNGSPUNKTE ÜBERPRÜFEN
+// =========================================
+
+function validXP(value) {
+
+  return (
+
+    Number.isSafeInteger(value) &&
+
+    value >= 0
+
+  );
+
+}
+
+
+// =========================================
+// ALLGEMEINE DATENVALIDIERUNG
+// =========================================
+
+function checkStorage(condition) {
+
+  if (!condition) {
+
+    throw new Error('format');
+
   }
+
 }
 // =========================================
 // STUDYPRO – SPRACHBIBLIOTHEK
@@ -223,49 +326,594 @@ function normalize(value) {
   }
   return clean;
 }
+// =========================================
+// STUDYPRO – PROFILDATEN VORBEREITEN
+// =========================================
+
 function prepareProfile(item) {
+
+  // =========================================
+  // GRUNDSTRUKTUR
+  // =========================================
+
+  const data = item.data ?? {};
+
+  const settings = item.settings ?? {};
+
+  const progress = item.progress ?? {};
+
+  const xp = progress.xp ?? 0;
+
+  const days = progress.days ?? {};
+
+  const subjects = progress.subjects ?? {};
+
+
+  // =========================================
+  // GRUNDSTRUKTUR ÜBERPRÜFEN
+  // =========================================
+
+  checkStorage(
+
+    isRecord(data) &&
+
+    isRecord(settings) &&
+
+    isRecord(progress)
+
+  );
+
+
+  checkStorage(
+
+    validXP(xp) &&
+
+    isRecord(days) &&
+
+    isRecord(subjects)
+
+  );
+
+
+  // =========================================
+  // TAGESFORTSCHRITT ÜBERPRÜFEN
+  // =========================================
+
+  for (const day of Object.values(days)) {
+
+    checkStorage(
+
+      isRecord(day) &&
+
+      Array.isArray(day.actions)
+
+    );
+
+
+    checkStorage(
+
+      day.actions.every(
+
+        action => typeof action === 'string'
+
+      )
+
+    );
+
+  }
+
+
+  // =========================================
+  // FACHZIELE UND FACH-XP ÜBERPRÜFEN
+  // =========================================
+
+  for (const score of Object.values(subjects)) {
+
+    checkStorage(
+
+      isRecord(score) &&
+
+      text(score.name, 100)
+
+    );
+
+
+    // Fehlende XP ergänzen.
+
+    score.xp ??= 0;
+
+
+    // Vorhandene XP überprüfen.
+
+    checkStorage(
+
+      validXP(score.xp)
+
+    );
+
+
+    // Fachziele überprüfen.
+
+    if (score.goal != null) {
+
+      checkStorage(
+
+        validXP(score.goal)
+
+      );
+
+    }
+
+  }
+
+
+  // =========================================
+  // LERNINHALTE VORBEREITEN
+  // =========================================
+
+  const entries = {
+
+    ...data
+
+  };
+
+
+  // Sämtliche vorhandenen Datentypen
+  // durchlaufen.
+  //
+  // Lernzettel
+  // Karteikarten
+  // Aufgaben
+  // Noten
+  // Quizfragen
+  // Quizversuche
+
+  for (const type of types) {
+
+    const list = Object.hasOwn(data, type)
+
+      ? data[type]
+
+      : [];
+
+
+    // Jeder Datentyp muss eine Liste sein.
+
+    checkStorage(
+
+      Array.isArray(list)
+
+    );
+
+
+    // Bereits verwendete IDs sammeln.
+
+    const seen = new Set();
+
+
+    entries[type] = list.map(entry => {
+
+      // Einzelnen Eintrag überprüfen.
+
+      checkStorage(
+
+        isRecord(entry)
+
+      );
+
+
+      // Bestehende StudyPro-Prüffunktion
+      // weiterverwenden.
+
+      const clean = cleanEntry(
+
+        type,
+
+        entry
+
+      );
+
+
+      // Ungültige Einträge und doppelte
+      // IDs erkennen.
+
+      checkStorage(
+
+        clean &&
+
+        !seen.has(clean.id)
+
+      );
+
+
+      // Verhindern, dass vorhandene Texte
+      // unbemerkt gekürzt werden.
+
+      for (
+        const [key, value]
+        of Object.entries(clean)
+      ) {
+
+        const original = entry[key];
+
+        if (
+
+          typeof value === 'string' &&
+
+          typeof original === 'string'
+
+        ) {
+
+          checkStorage(
+
+            !original.trim() ||
+
+            original.trim() === value
+
+          );
+
+        }
+
+      }
+
+
+      // Erfolgreich geprüfte ID merken.
+
+      seen.add(clean.id);
+
+
+      // Zusätzliche vorhandene Eigenschaften
+      // nach Möglichkeit erhalten.
+
+      return {
+
+        ...entry,
+
+        ...clean
+
+      };
+
+    });
+
+  }
+
+
+  // =========================================
+  // AUFBEREITETES PROFIL ZURÜCKGEBEN
+  // =========================================
+
   return {
+
     ...item,
 
     name: text(item.name, 50),
 
-    data: normalize(item.data),
+    data: entries,
 
-    settings: item.settings ?? {},
+    settings,
 
     avatar: item.avatar ?? null,
 
-    progress: item.progress ?? {
-      xp: 0,
-      days: {},
-      subjects: {}
-    }
-  };
-}
-function load() {
-  const saved = read(storageKey);
-  const profiles = Array.isArray(saved?.profiles)
-    ? saved.profiles.filter(item => text(item?.id) && text(item?.name))
-     .map(prepareProfile)
-    : [];
+    progress: {
 
-  if (profiles.length) {
-    const active = profiles.some(item => item.id === saved.active) ? saved.active : profiles[0].id;
-    return { profiles, active };
+      ...progress,
+
+      xp,
+
+      days,
+
+      subjects
+
+    }
+
+  };
+
+}
+
+
+// =========================================
+// STUDYPRO – GESAMTEN SPEICHERSTAND PRÜFEN
+// =========================================
+
+function decodeState(value) {
+
+  // =========================================
+  // SPEICHERFORMAT ÜBERPRÜFEN
+  // =========================================
+
+  checkStorage(
+
+    isRecord(value) &&
+
+    Array.isArray(value.profiles)
+
+  );
+
+
+  // Es muss mindestens ein Profil existieren.
+
+  checkStorage(
+
+    value.profiles.length > 0
+
+  );
+
+
+  // Doppelte Profil-IDs verhindern.
+
+  const seen = new Set();
+
+
+  // =========================================
+  // ALLE PROFILE ÜBERPRÜFEN
+  // =========================================
+
+  const profiles = value.profiles.map(item => {
+
+    checkStorage(
+
+      isRecord(item) &&
+
+      text(item.id) &&
+
+      text(item.name, 50)
+
+    );
+
+
+    checkStorage(
+
+      item.name.trim().length <= 50
+
+    );
+
+
+    checkStorage(
+
+      !seen.has(item.id) &&
+
+      isRecord(item.data)
+
+    );
+
+
+    // Mindestens ein bekannter Datentyp
+    // muss vorhanden sein.
+
+    checkStorage(
+
+      types.some(
+
+        type => Array.isArray(item.data[type])
+
+      )
+
+    );
+
+
+    seen.add(item.id);
+
+
+    return prepareProfile(item);
+
+  });
+
+
+  // =========================================
+  // AKTIVES PROFIL ÜBERPRÜFEN
+  // =========================================
+
+  checkStorage(
+
+    seen.has(value.active)
+
+  );
+
+
+  // =========================================
+  // GEPRÜFTEN SPEICHERSTAND ZURÜCKGEBEN
+  // =========================================
+
+  return {
+
+    ...value,
+
+    profiles
+
+  };
+
+}
+
+
+// =========================================
+// STUDYPRO – SICHERES LADEN DER DATEN
+// =========================================
+
+function load() {
+
+  // Vorherige Speicherwarnung zurücksetzen.
+
+  storageWarning.hidden = true;
+
+
+  // Speichern zunächst sperren, bis der
+  // Speicherstand erfolgreich geladen wurde.
+
+  lastSnapshot = undefined;
+
+
+  // =========================================
+  // GAST ODER BENUTZERKONTO ERKENNEN
+  // =========================================
+
+  const guest = storageKey === guestStorageKey;
+
+  const name = guest
+
+    ? 'Gast'
+
+    : 'Mein Lernprofil';
+
+
+  try {
+
+    // =========================================
+    // AKTUELLEN SPEICHERSTAND LADEN
+    // =========================================
+
+    const raw = localStorage.getItem(
+
+      storageKey
+
+    );
+
+
+    if (raw !== null) {
+
+      // JSON lesen und vollständig überprüfen.
+
+      const saved = decodeState(
+
+        JSON.parse(raw)
+
+      );
+
+
+      // Originalzustand für die spätere
+      // Konflikterkennung merken.
+
+      lastSnapshot = raw;
+
+
+      return saved;
+
+    }
+
+
+    // =========================================
+    // ÄLTERE STUDYPRO-DATEN ERKENNEN
+    // =========================================
+
+    // Alte Gastdaten ausschließlich im
+    // Gastbereich berücksichtigen.
+
+    const legacy = guest
+
+      ? localStorage.getItem('studypro-data')
+
+      : null;
+
+
+    const old = legacy === null
+
+      ? {}
+
+      : JSON.parse(legacy);
+
+
+    if (legacy !== null) {
+
+      checkStorage(
+
+        isRecord(old) &&
+
+        types.some(
+
+          type => Array.isArray(old[type])
+
+        )
+
+      );
+
+    }
+
+
+    // =========================================
+    // LERNINHALTE ÜBERNEHMEN
+    // =========================================
+
+    const data = blank();
+
+
+    for (const type of types) {
+
+      if (Object.hasOwn(old, type)) {
+
+        data[type] = old[type];
+
+      }
+
+    }
+
+
+    // =========================================
+    // ERSTES PROFIL ERSTELLEN
+    // =========================================
+
+    const first = prepareProfile({
+
+      id: id(),
+
+      name: text(old.name, 50) || name,
+
+      data
+
+    });
+
+
+    // Für dieses Profil existiert bisher
+    // noch kein aktueller Speicherstand.
+
+    lastSnapshot = null;
+
+
+    return {
+
+      profiles: [first],
+
+      active: first.id
+
+    };
+
+
+  } catch {
+
+    // =========================================
+    // BESCHÄDIGTEN SPEICHERSTAND SCHÜTZEN
+    // =========================================
+
+    lockStorage(
+
+      'Der Speicherstand konnte nicht sicher geladen werden.'
+
+    );
+
+
+    // Vorübergehend ein leeres Profil
+    // im Arbeitsspeicher anzeigen.
+    //
+    // Der ursprüngliche lokale Speicherstand
+    // wird dabei nicht überschrieben.
+
+    const empty = prepareProfile({
+
+      id: id(),
+
+      name: 'Lesemodus'
+
+    });
+
+
+    return {
+
+      profiles: [empty],
+
+      active: empty.id
+
+    };
+
   }
 
-  const old = storageKey === guestStorageKey ? read('studypro-data') : null;
-  const defaultName = storageKey === guestStorageKey ? 'Gast' : 'Mein Lernprofil';
-
-const first = {
-  id: id(),
-  name: text(old?.name, 50) || defaultName,
- data: old
-};
- return {
-  profiles: [prepareProfile(first)],
-  active: first.id
-};
 }
 
 let state = load();
@@ -342,66 +990,189 @@ function dailyPanel() {
 
 // Speichersystem
 
+// =========================================
+// STUDYPRO – SICHERES SPEICHERSYSTEM
+// =========================================
+
 function save(change, message, activity = null) {
-  const draft = JSON.parse(JSON.stringify(state));
-  change(draft, profile(draft));
+
+  // Gesperrte oder beschädigte Speicherstände
+  // dürfen nicht überschrieben werden.
+
+  if (lastSnapshot === undefined) {
+
+    announce(
+      'Speichern gesperrt. Bitte den Speicherhinweis beachten.'
+    );
+
+    return false;
+
+  }
+
+
+  try {
+
     // =========================================
-  // STUDYPRO – XP UND BELOHNUNGEN
-  // =========================================
+    // UNABHÄNGIGE ARBEITSKOPIE ERSTELLEN
+    // =========================================
 
-  if (activity) {
+    const draft = JSON.parse(
+      JSON.stringify(state)
+    );
 
-    const progress = profile(draft).progress;
 
-    const day = progress.days[today()] ??= {
-      actions: []
-    };
+    // Änderungen zunächst ausschließlich
+    // an der Arbeitskopie durchführen.
 
-    // Doppelte Belohnungen verhindern
+    change(
+      draft,
+      profile(draft)
+    );
 
-    if (!day.actions.includes(activity)) {
 
-      day.actions.push(activity);
+    // =========================================
+    // XP UND TAGESBELOHNUNGEN
+    // =========================================
 
-      const bonus = day.actions.length === dailyGoal;
+    if (activity) {
 
-      progress.xp += bonus ? 40 : 10;
-      addSubjectXP(profile(draft), activity);
-      message += bonus
-        ? ' Tagesziel erreicht! +40 XP'
-        : ' +10 XP';
+      const active = profile(draft);
+
+      const progress = active.progress;
+
+      const day = progress.days[today()] ??= {
+
+        actions: []
+
+      };
+
+
+      // Dieselbe Aktivität darf an einem Tag
+      // nur einmal belohnt werden.
+
+      if (!day.actions.includes(activity)) {
+
+        day.actions.push(activity);
+
+
+        // Tagesziel überprüfen
+
+        const bonus =
+          day.actions.length === dailyGoal;
+
+
+        // Erfahrungspunkte vergeben
+
+        progress.xp += bonus ? 40 : 10;
+
+
+        // Fachbezogene Punkte aktualisieren
+
+        addSubjectXP(
+          active,
+          activity
+        );
+
+
+        // Erfolgsmeldung ergänzen
+
+        message += bonus
+
+          ? ' Tagesziel erreicht! +40 XP'
+
+          : ' +10 XP';
+
+      }
 
     }
 
-  }
 
-  try {
-   if (
-  lastSnapshot === undefined ||
-  localStorage.getItem(storageKey) !== lastSnapshot
-) {
-  announce(
-    'Speicherstand unlesbar oder geändert. Kopiere offene Eingaben und lade die Seite neu.'
-  );
+    // =========================================
+    // SPEICHERSTAND VOLLSTÄNDIG PRÜFEN
+    // =========================================
 
-  return false;
-}
+    const checked = decodeState(draft);
 
-const raw = JSON.stringify(draft);
 
-localStorage.setItem(storageKey, raw);
+    // Erst nach erfolgreicher Überprüfung
+    // in JSON umwandeln.
 
-lastSnapshot = raw;
-  } catch {
-    announce('Speichern fehlgeschlagen. Prüfe den lokalen Speicher deines Browsers.');
+    const raw = JSON.stringify(checked);
+
+
+    // =========================================
+    // ÄNDERUNGEN IN ANDEREN TABS ERKENNEN
+    // =========================================
+
+    if (
+      localStorage.getItem(storageKey)
+      !== lastSnapshot
+    ) {
+
+      lockStorage(
+        'Der Speicherstand wurde anderswo geändert.'
+      );
+
+      return false;
+
+    }
+
+
+    // =========================================
+    // DATEN LOKAL SPEICHERN
+    // =========================================
+
+    localStorage.setItem(
+      storageKey,
+      raw
+    );
+
+
+    // Den letzten erfolgreich gespeicherten
+    // Zustand aktualisieren.
+
+    lastSnapshot = raw;
+
+
+    // Erst jetzt den aktiven Zustand ersetzen.
+
+    state = checked;
+
+
+  } catch (error) {
+
+    // =========================================
+    // FEHLERBEHANDLUNG
+    // =========================================
+
+    announce(
+
+      error.name === 'QuotaExceededError'
+
+        ? 'Speicher voll. Änderung nicht gespeichert. Sichere deine Eingabe.'
+
+        : 'Speichern fehlgeschlagen. Der vorherige Stand bleibt erhalten.'
+
+    );
+
     return false;
+
   }
 
-  state = draft;
-  if (message) announce(message);
-  return true;
-}
 
+  // =========================================
+  // ERFOLGREICHE SPEICHERUNG
+  // =========================================
+
+  if (message) {
+
+    announce(message);
+
+  }
+
+  return true;
+
+}
 const button = (label, attributes = '', style = 'quiet') =>
   `<button type="button" class="button ${style}" ${attributes}>${escape(label)}</button>`;
 const go = (label, target) =>
