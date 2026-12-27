@@ -4749,3 +4749,70 @@ html[data-theme="dark"] .paper .ink-violett {
 .study-dialog::backdrop {
   background: #12132899;
 }
+/* =========================================
+   STUDYPRO – ERWEITERTER KARTEIKARTEN-EDITOR
+   SCHRITT 20.6 UND 20.7
+   ========================================= */
+
+/* =========================================
+   1. RESPONSIVE GRUNDSTRUKTUR
+   ========================================= */
+
+.card-tools,
+.card-tools details,
+.card-tools input,
+.card-tools .pre {
+
+  min-width: 0;
+
+  max-width: 100%;
+
+  overflow-wrap: anywhere;
+
+}
+
+/* =========================================
+   2. LIVE-VORSCHAU
+   ========================================= */
+
+.card-tools .pre {
+
+  padding: 12px;
+
+  border: 1px solid var(--line);
+
+  border-radius: var(--corner, 12px);
+
+}
+
+/* =========================================
+   3. FORMATIERUNGSBUTTONS
+   ========================================= */
+
+.card-tools .button {
+
+  padding: 7px 10px;
+
+  min-height: 44px;
+
+}
+
+/* =========================================
+   4. PRÜFUNGSDATUM
+   ========================================= */
+
+#exam-field[hidden] {
+
+  display: none !important;
+
+}
+
+/* =========================================
+   5. LERNVERLAUF UND PROGNOSE
+   ========================================= */
+
+.study-dialog progress {
+
+  max-width: 100%;
+
+}
