@@ -5849,6 +5849,42 @@ function designScreen() {
 
 }
 
+// =========================================
+// STUDYPRO – DESIGNVORSCHAU IN ECHTZEIT
+// =========================================
+
+// Vorschautext unmittelbar bei der
+// Auswahl einer Farbe oder Eckenform ändern.
+
+$('view').addEventListener('input', event => {
+
+  // Aktuell ausgewähltes Eingabefeld ermitteln.
+  const input = event.target;
+
+
+  // =========================================
+  // DESIGNAUSWAHL ÜBERPRÜFEN
+  // =========================================
+
+  if (
+    input.matches(
+      '#design-options input[type="radio"]:checked'
+    ) &&
+
+    ['color', 'shape'].includes(input.name)
+
+  ) {
+
+    // =========================================
+    // VORSCHAU SOFORT AKTUALISIEREN
+    // =========================================
+
+    updateDesignPreview();
+
+  }
+
+});
+
 
 // =========================================
 // DESIGN AUTOMATISCH SPEICHERN
