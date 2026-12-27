@@ -6038,7 +6038,37 @@ function saveEntry(type, values) {
   if (save((draft, active) => {
     const list = active.data[type];
     const index = list.findIndex(entry => entry.id === item.id);
-    if (index >= 0) list[index] = item;
+       if (index >= 0) {
+
+      const old = list[index];
+
+
+      // Bestehende Ordnerzuordnung erhalten,
+      // solange das Fach gleich bleibt.
+
+      if (
+
+        subjectKey(old.subject) ===
+        subjectKey(item.subject)
+
+      ) {
+
+        Object.assign(item, {
+
+          subjectId: old.subjectId,
+
+          topicId: old.topicId,
+
+          filed: old.filed
+
+        });
+
+      }
+
+
+      list[index] = item;
+
+    }
     else list.unshift(item);
   }, 'Eintrag gespeichert.')) {
     edit = null;
@@ -6368,7 +6398,10 @@ function buildNavigation() {
   // =========================================
 
   const icons = {
+    // Meine Fächer und Schulordner
 
+    folders:
+      'M3 5H10L12 8H21V20H3ZM3 11H21',
     // Übersicht
 
     home:
@@ -6439,6 +6472,7 @@ function buildNavigation() {
     [
       'Lernen',
       [
+                'folders',
         'notes',
         'cards',
         'quiz',
@@ -7185,7 +7219,25 @@ $('view').addEventListener('change', event => {
 
 
 function optionalPages() {
-  return ['assistant', 'notes', 'cards', 'quiz', 'planner', 'grades', 'share'];
+   return [
+
+    'folders',
+
+    'assistant',
+
+    'notes',
+
+    'cards',
+
+    'quiz',
+
+    'planner',
+
+    'grades',
+
+    'share'
+
+  ];
 }
 
 function isVisible(key) {
@@ -7677,6 +7729,17 @@ function subjectCatalog() {
   for (const [group, ...names] of subjectGroups) {
     for (const name of names) add(name, group);
   }
+    // Persönliche Schulfächer berücksichtigen.
+
+  for (const f of profile().school) {
+
+    if (!f.archived) {
+
+      add(f.name, 'Eigene Fächer');
+
+    }
+
+  }
   for (const type of ['notes','cards','tasks','quizzes','grades']) {
     for (const item of data()[type]) add(item.subject, 'Eigene Fächer');
   }
@@ -7858,7 +7921,16 @@ $('view').addEventListener('submit', event => {
     : 'Fachziel entfernt.'
 
   )) {
+    if (page === 'folders') {
 
+      openSchool(
+        form.closest('[data-current-school]')
+          .dataset.currentSchool
+      );
+
+      return;
+
+    }
     const results = $('subject-results');
     const template = document.createElement('template');
     template.innerHTML = goalCards(name, '');
