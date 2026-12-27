@@ -3971,10 +3971,11 @@ function restoreProfiles(source) {
 
       'motion',
 
-      'contrast',
+           'contrast',
+
+      'sidebar',
 
       'mascotName'
-
     ]) {
       checkStorage(
 
@@ -5189,7 +5190,22 @@ function render() {
 
   ) {
 
-    if (item.dataset.page === page) {
+        // Unterseiten ihrem Hauptbereich zuordnen.
+
+    const section =
+
+      page === 'settings'
+
+        ? 'profiles'
+
+        : page === 'goals'
+
+          ? 'home'
+
+          : page;
+
+
+    if (item.dataset.page === section) {
 
       item.setAttribute(
 
@@ -5601,25 +5617,236 @@ $('view').addEventListener('submit', event => {
   }
 });
 
+// =========================================
+// STUDYPRO – RESPONSIVE NAVIGATION
+// =========================================
+
+const mobileNav = matchMedia(
+  '(max-width: 1100px)'
+);
+
+
+// =========================================
+// STUDYPRO – NAVIGATION ERSTELLEN
+// =========================================
+
 function buildNavigation() {
-  const navigation = $('nav');
 
-  navigation.replaceChildren();
+  // =========================================
+  // EINHEITLICHE SVG-SYMBOLE
+  // =========================================
 
-  for (const [key, label] of Object.entries(pages)) {
-    if (['settings','goals'].includes(key) || typeof screens[key] !== 'function') {
-      continue;
+  const icons = {
+
+    // Übersicht
+
+    home:
+      'M3 10 12 3 21 10V21H15V14H9V21H3Z',
+
+
+    // Lernzettel
+
+    notes:
+      'M5 3H19V21H5ZM8 8H16M8 12H16M8 16H13',
+
+
+    // Karteikarten
+
+    cards:
+      'M3 7H17V20H3ZM7 4H21V16',
+
+
+    // Quiz
+
+    quiz:
+      'M8 8a4 4 0 1 1 6 3.5Q12 13 12 15M12 19v.2',
+
+
+    // Lernassistent
+
+    assistant:
+      'M4 4H20V17H10L4 21ZM8 9H16M8 13H13',
+
+
+    // Lernplaner
+
+    planner:
+      'M3 5H21V21H3ZM3 10H21M8 3V7M16 3V7M8 15L11 18L16 13',
+
+
+    // Notenübersicht
+
+    grades:
+      'M4 3V21H21M9 17V12M14 17V6M19 17V9',
+
+
+    // Teilen und Sichern
+
+    share:
+      'M12 16V3M7 8L12 3L17 8M4 14V21H20V14',
+
+
+    // Profile
+
+    profiles:
+      'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0Z'
+
+  };
+
+
+  // =========================================
+  // NAVIGATIONSGRUPPEN
+  // =========================================
+
+  const groups = [
+
+    [
+      'Start',
+      ['home']
+    ],
+
+    [
+      'Lernen',
+      [
+        'notes',
+        'cards',
+        'quiz',
+        'assistant'
+      ]
+    ],
+
+    [
+      'Organisation',
+      [
+        'planner',
+        'grades'
+      ]
+    ],
+
+    [
+      'Verwaltung',
+      [
+        'share',
+        'profiles'
+      ]
+    ],
+
+
+    // Später registrierte Lernbereiche
+    // automatisch berücksichtigen.
+
+    [
+      'Weitere',
+
+      Object.keys(pages).filter(k =>
+
+        !Object.hasOwn(icons, k) &&
+
+        !['settings', 'goals'].includes(k)
+
+      )
+
+    ]
+
+  ];
+
+
+  // =========================================
+  // BISHERIGE NAVIGATION LEEREN
+  // =========================================
+
+  const nav = $('nav');
+
+  nav.replaceChildren();
+
+
+  // =========================================
+  // NAVIGATIONSGRUPPEN ERSTELLEN
+  // =========================================
+
+  for (const [title, keys] of groups) {
+
+    const group = document.createElement('div');
+
+    group.className = 'nav-group';
+
+    group.setAttribute(
+      'role',
+      'group'
+    );
+
+    group.setAttribute(
+      'aria-label',
+      title
+    );
+
+
+    // Gruppenüberschrift
+
+    group.innerHTML =
+      '<strong>' + title + '</strong>';
+
+
+    // =======================================
+    // NAVIGATIONSBUTTONS ERSTELLEN
+    // =======================================
+
+    for (const key of keys) {
+
+      // Nur tatsächlich vorhandene Seiten
+      // in der Navigation anzeigen.
+
+      if (typeof screens[key] !== 'function') {
+
+        continue;
+
+      }
+
+
+      const link = document.createElement('button');
+
+      link.type = 'button';
+
+      link.className = 'nav-button';
+
+      link.dataset.page = key;
+
+
+      // SVG-Symbol und Beschriftung.
+
+      link.innerHTML = `
+
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+
+          <path
+            d="${icons[key] || 'M4 4H20V20H4Z'}"
+          />
+
+        </svg>
+
+        <span></span>
+
+      `;
+
+
+      // Seitennamen sicher einsetzen.
+
+      link.querySelector('span').textContent =
+        pages[key];
+
+
+      group.append(link);
+
     }
 
-    const link = document.createElement('button');
 
-    link.type = 'button';
-    link.className = 'nav-button';
-    link.dataset.page = key;
-    link.textContent = label;
+    nav.append(group);
 
-    navigation.append(link);
   }
+
 }
 
 function registerPage(key, label, screen) {
@@ -6235,10 +6462,189 @@ function isVisible(key) {
   return !optionalPages().includes(key) || !Array.isArray(hidden) || !hidden.includes(key);
 }
 
+// =========================================
+// STUDYPRO – NAVIGATION AKTUALISIEREN
+// =========================================
+
 function updateNavigation() {
-  for (const link of $('nav').querySelectorAll('button')) {
-    link.hidden = !isVisible(link.dataset.page);
+
+  const nav = $('nav');
+
+
+  // =========================================
+  // OFFENE AUFGABEN ERMITTELN
+  // =========================================
+
+  const count = data().tasks.filter(
+    task => !task.done
+  ).length;
+
+
+  // =========================================
+  // NAVIGATIONSPUNKTE AKTUALISIEREN
+  // =========================================
+
+  for (const link of nav.querySelectorAll('button')) {
+
+    const key = link.dataset.page;
+
+
+    // Individuell ausgeblendete Bereiche
+    // weiterhin berücksichtigen.
+
+    link.hidden = !isVisible(key);
+
+
+    // Anzahl offener Aufgaben anzeigen.
+
+    const label =
+
+      key === 'planner' && count
+
+        ? pages[key] + ' (' + count + ' offen)'
+
+        : pages[key];
+
+
+    // Sichtbare Beschriftung aktualisieren.
+
+    link.querySelector('span').textContent = label;
+
+
+    // Beschreibung für die Symbolansicht.
+
+    link.title = label;
+
+
+    // Barrierefreie Beschriftung.
+
+    link.setAttribute(
+      'aria-label',
+      label
+    );
+
   }
+
+
+  // =========================================
+  // LEERE NAVIGATIONSGRUPPEN AUSBLENDEN
+  // =========================================
+
+  for (const group of nav.children) {
+
+    group.hidden = !group.querySelector(
+      'button:not([hidden])'
+    );
+
+  }
+
+
+  // Gespeicherten Sidebar-Zustand anwenden.
+
+  syncSidebar();
+
+}
+
+
+// =========================================
+// STUDYPRO – SIDEBAR SYNCHRONISIEREN
+// =========================================
+
+function syncSidebar() {
+
+  const toggle = $('nav-toggle');
+
+  if (!toggle) return;
+
+
+  // =========================================
+  // AKTUELLEN GERÄTETYP ERMITTELN
+  // =========================================
+
+  const mobile = mobileNav.matches;
+
+
+  // =========================================
+  // GESPEICHERTEN SIDEBAR-ZUSTAND LADEN
+  // =========================================
+
+  const small =
+
+    !mobile &&
+
+    profile().settings.sidebar === 'schmal';
+
+
+  // =========================================
+  // LAYOUT AKTUALISIEREN
+  // =========================================
+
+  document.querySelector('.shell')
+    .classList.toggle('nav-small', small);
+
+
+  // Auf dem Desktop bleibt die Navigation
+  // auch in der Symbolansicht sichtbar.
+
+  if (!mobile) {
+
+    $('nav').hidden = false;
+
+  }
+
+
+  // =========================================
+  // MENÜSTATUS ERMITTELN
+  // =========================================
+
+  const open = mobile
+
+    ? !$('nav').hidden
+
+    : !small;
+
+
+  // =========================================
+  // BUTTONBESCHRIFTUNG
+  // =========================================
+
+  toggle.textContent = mobile
+
+    ? (open ? 'Schließen' : 'Menü')
+
+    : (small ? '»' : '«');
+
+
+  // =========================================
+  // BESCHREIBUNG FÜR MAUS UND SCREENREADER
+  // =========================================
+
+  toggle.title = mobile
+
+    ? (open ? 'Menü schließen' : 'Menü öffnen')
+
+    : (
+
+        small
+
+          ? 'Seitenleiste ausklappen'
+
+          : 'Seitenleiste einklappen'
+
+      );
+
+
+  toggle.setAttribute(
+    'aria-label',
+    toggle.title
+  );
+
+
+  toggle.setAttribute(
+    'aria-expanded',
+    String(open)
+  );
+
 }
 
 function settingsScreen() {
@@ -6750,16 +7156,15 @@ route();
 
 (() => {
 
+  // =========================================
+  // NAVIGATION UND MENÜBUTTON
+  // =========================================
+
   const nav = $('nav');
 
-  const compact = matchMedia(
-    '(max-width: 1100px)'
-  );
-
-
-  // Menübutton erstellen
-
   const toggle = document.createElement('button');
+
+  toggle.id = 'nav-toggle';
 
   toggle.type = 'button';
 
@@ -6772,62 +7177,98 @@ route();
   );
 
   document.querySelector('.brand').append(toggle);
-  $('brand-home').addEventListener('click', () => menu(false));
 
 
-  // Menü öffnen und schließen
+  // =========================================
+  // MOBILES MENÜ SCHLIESSEN
+  // =========================================
 
-  function menu(open) {
+  function closeMenu() {
 
-    nav.hidden = compact.matches && !open;
+    nav.hidden = mobileNav.matches;
 
-    toggle.hidden = !compact.matches;
-
-    toggle.textContent = nav.hidden
-      ? 'Menü'
-      : 'Schließen';
-
-    toggle.setAttribute(
-      'aria-expanded',
-      String(!nav.hidden)
-    );
+    syncSidebar();
 
   }
 
 
-  // Menübutton bedienen
+  // =========================================
+  // MENÜBUTTON BEDIENEN
+  // =========================================
 
   toggle.addEventListener('click', () => {
 
-    menu(nav.hidden);
+    // Smartphone und Tablet
+
+    if (mobileNav.matches) {
+
+      nav.hidden = !nav.hidden;
+
+    } else {
+
+      // Desktop-Sidebar im Profil speichern.
+
+      save((draft, active) => {
+
+        active.settings.sidebar =
+
+          active.settings.sidebar === 'schmal'
+
+            ? 'breit'
+
+            : 'schmal';
+
+      });
+
+    }
+
+    syncSidebar();
 
   });
 
 
-  // Nach Auswahl automatisch schließen
+  // =========================================
+  // NACH AUSWAHL AUTOMATISCH SCHLIESSEN
+  // =========================================
 
   nav.addEventListener('click', event => {
 
     if (event.target.closest('button')) {
 
-      menu(false);
+      closeMenu();
 
     }
 
   });
 
 
-  // Mit Escape schließen
+  // =========================================
+  // STUDYPRO-LOGO
+  // =========================================
+
+  $('brand-home').addEventListener(
+    'click',
+    closeMenu
+  );
+
+
+  // =========================================
+  // TASTATURBEDIENUNG
+  // =========================================
 
   document.addEventListener('keydown', event => {
 
     if (
+
       event.key === 'Escape' &&
-      compact.matches &&
+
+      mobileNav.matches &&
+
       !nav.hidden
+
     ) {
 
-      menu(false);
+      closeMenu();
 
       toggle.focus();
 
@@ -6836,25 +7277,31 @@ route();
   });
 
 
-  // Bei Seitenwechsel aktualisieren
+  // =========================================
+  // SEITENWECHSEL
+  // =========================================
 
   window.addEventListener(
     'hashchange',
-    () => menu(false)
+    closeMenu
   );
 
 
-  // Bildschirmgröße und Drehung erkennen
+  // =========================================
+  // BILDSCHIRMGRÖSSE UND DREHUNG
+  // =========================================
 
-  compact.addEventListener(
+  mobileNav.addEventListener(
     'change',
-    () => menu(false)
+    closeMenu
   );
 
 
-  // Navigation initialisieren
+  // =========================================
+  // NAVIGATION INITIALISIEREN
+  // =========================================
 
-  menu(false);
+  closeMenu();
 
 })();
 // =========================================
