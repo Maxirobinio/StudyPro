@@ -31,8 +31,27 @@
 
       uid = event.detail.uid;
 
+           // =========================================
+      // STUDYPRO – SITZUNGSSTATUS ZURÜCKSETZEN
+      // =========================================
+
+      // Nach einer Anmeldung, Abmeldung oder
+      // einem Kontowechsel darf kein alter
+      // Fehlerzustand bestehen bleiben.
+
       button.disabled = false;
 
+
+      // Standardbeschriftung wiederherstellen.
+
+      button.textContent =
+
+        'Jetzt synchronisieren';
+
+
+      // Vorherige Fehler- oder Warnfarbe entfernen.
+
+      info.dataset.kind = 'info';
       info.textContent = uid
         ? 'Synchronisiert alle gespeicherten Lernprofile dieses Kontos mit Firebase. Gastdaten bleiben auf diesem Gerät.'
         : '';
@@ -227,13 +246,65 @@
     // SYNCHRONISIERUNG STARTEN
     // =========================================
 
+        // =========================================
+    // STUDYPRO – INTERNETVERBINDUNG ÜBERPRÜFEN
+    // =========================================
+
+    // Wenn der Browser bereits einen
+    // Offline-Zustand meldet, wird keine
+    // Firebase-Anfrage gestartet.
+
+    if (navigator.onLine === false) {
+
+      info.dataset.kind = 'warning';
+
+
+      info.textContent =
+
+        'Du bist offline. Versuche es mit Verbindung erneut.';
+
+
+      button.textContent =
+
+        'Synchronisierung erneut versuchen';
+
+
+      return;
+
+    }
+
+
+    // =========================================
+    // MEHRFACHE AUFRUFE VERHINDERN
+    // =========================================
+
     button.disabled = true;
+
+
+    // =========================================
+    // BUTTON-BESCHRIFTUNG ZURÜCKSETZEN
+    // =========================================
+
+    button.textContent =
+
+      'Jetzt synchronisieren';
+
+
+    // =========================================
+    // LADESTATUS AKTIVIEREN
+    // =========================================
+
+    info.dataset.kind = 'info';
 
 
     info.textContent =
 
       'Prüfe Anmeldung und Lernstand …';
 
+
+    // =========================================
+    // SYNCHRONISIERUNG AUSFÜHREN
+    // =========================================
 
     try {
 
@@ -537,61 +608,190 @@
           new Date().toLocaleTimeString('de-DE') +
           '.';
 
-    } catch (error) {
+      } catch (error) {
 
-      if (!current()) return;
+      // =========================================
+      // STUDYPRO – SYNCHRONISIERUNGSFEHLER
+      // =========================================
 
-      // Fehlermeldungen
+      // Nach einem Kontowechsel keine Meldungen
+      // der vorherigen Sitzung anzeigen.
 
-              // =========================================
-        // STUDYPRO – ANMELDESITZUNG ÜBERPRÜFEN
+      if (!current()) {
+
+        return;
+
+      }
+
+
+      // =========================================
+      // ZENTRALE FEHLERMELDUNGEN
+      // =========================================
+
+      const reasons = {
+
+
+        // =========================================
+        // ANMELDUNG UND SITZUNG
         // =========================================
 
         session:
 
-          'Anmeldung geändert. Öffne dein Konto erneut und prüfe die Anmeldung.',
+          'Anmeldung geändert. Prüfe dein Konto.',
 
-
-        // =========================================
-        // ABGELAUFENE FIREBASE-SITZUNG
-        // =========================================
 
         unauthenticated:
 
           'Sitzung abgelaufen. Melde dich erneut an.',
+
+
+        // =========================================
+        // LOKALE SPEICHERÄNDERUNGEN
+        // =========================================
+
         changed:
-          'Stand geändert. Eingaben sichern, neu laden und erneut versuchen.',
+
+          'Speicherstand geändert. Sichere Eingaben und lade neu.',
+
+
+        // =========================================
+        // FEHLENDES CLOUD-DOKUMENT
+        // =========================================
 
         missing:
-          'Cloud-Dokument fehlt. Keine Daten hochgeladen.',
+
+          'Cloud-Dokument fehlt. Es wurde nichts hochgeladen.',
+
+
+        // =========================================
+        // UNBEKANNTES DATENFORMAT
+        // =========================================
 
         format:
+
           'Unbekanntes Speicherformat. Abgleich gestoppt.',
 
+
+        // =========================================
+        // SPEICHERGRÖSSE
+        // =========================================
+
         size:
+
           'Lernstand über 900 KB. Upload gestoppt.',
 
+
+        // =========================================
+        // FIREBASE-BERECHTIGUNGEN
+        // =========================================
+
         'permission-denied':
-          'Zugriff verweigert. Prüfe Anmeldung und Firestore-Regeln.',
+
+          'Zugriff verweigert. Prüfe Konto und Firestore-Regeln.',
+
+
+        // =========================================
+        // INTERNETVERBINDUNG
+        // =========================================
 
         unavailable:
-          'Firestore nicht erreichbar. Bitte später erneut versuchen.',
+
+          'Cloud nicht erreichbar. Prüfe die Verbindung.',
+
+
+        // =========================================
+        // ZEITÜBERSCHREITUNG
+        // =========================================
+
+        'deadline-exceeded':
+
+          'Zeitüberschreitung. Prüfe den Abgleich erneut.',
+
+
+        // =========================================
+        // FIREBASE-NUTZUNGSLIMIT
+        // =========================================
+
+        'resource-exhausted':
+
+          'Cloud-Limit erreicht. Versuche es später erneut.',
+
+
+        // =========================================
+        // LOKALER SPEICHER VOLL
+        // =========================================
 
         QuotaExceededError:
-          'Browserspeicher voll. Bitte Speicherplatz prüfen.'
+
+          'Browserspeicher voll. Sichere deine Daten.',
+
+
+        // =========================================
+        // BROWSER BLOCKIERT SPEICHERZUGRIFF
+        // =========================================
+
+        SecurityError:
+
+          'Der Browser blockiert den lokalen Speicher.'
 
       };
 
+
+      // =========================================
+      // FEHLERURSACHE ERMITTELN
+      // =========================================
+
+      const reason = [
+
+        error?.code,
+
+        error?.message,
+
+        error?.name
+
+      ].find(
+
+        key => Object.hasOwn(reasons, key)
+
+      );
+
+
+      // =========================================
+      // FEHLER ANZEIGEN
+      // =========================================
+
+      info.dataset.kind = 'error';
+
+
       info.textContent =
-        reasons[error.code] ||
-        reasons[error.message] ||
-        reasons[error.name] ||
-        'Abgleich nicht abgeschlossen. Prüfe Verbindung und Firestore-Einrichtung.';
+
+        reasons[reason] ||
+
+        'Abgleich nicht abgeschlossen. Prüfe die Verbindung und versuche es erneut.';
+
+
+      // =========================================
+      // ERNEUTEN VERSUCH ANBIETEN
+      // =========================================
+
+      button.textContent =
+
+        'Synchronisierung erneut versuchen';
+
 
     } finally {
 
+      // =========================================
+      // BUTTON WIEDER FREIGEBEN
+      // =========================================
+
+      // Nur die aktuelle Sitzung darf den
+      // Synchronisierungsbutton verändern.
+
       if (current()) {
+
         button.disabled = false;
+
       }
 
     }
