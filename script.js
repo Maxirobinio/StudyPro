@@ -259,7 +259,36 @@ function cleanEntry(type, value) {
   switch (type) {
     case 'notes': {
       const body = text(value.body, 20000);
-      return title && body ? { id: key, title, subject, body } : null;
+         return title && body
+        ? {
+            id: key,
+
+            title,
+
+            subject,
+
+            body,
+
+            // Formatierung
+
+            format: value.format === 'study1'
+              ? 'study1'
+              : 'plain',
+
+            // Organisation
+
+            topic: text(value.topic, 100),
+
+            tags: text(value.tags, 180),
+
+            // Abbildung
+
+            photo: notePhoto(value.photo),
+
+            alt: text(value.alt, 160)
+          }
+
+        : null;
     }
     case 'cards': {
       const front = text(value.front);
@@ -581,7 +610,25 @@ function prepareProfile(item) {
   // =========================================
   // AUFBEREITETES PROFIL ZURÜCKGEBEN
   // =========================================
+  // =========================================
+  // LERNZETTEL-PAPIERKORB VALIDIEREN
+  // =========================================
 
+  if (item.noteTrash !== undefined) {
+    checkStorage(
+      Array.isArray(item.noteTrash) &&
+
+      item.noteTrash.every(n =>
+        isRecord(n) &&
+
+        typeof n.id === 'string' &&
+
+        n.id &&
+
+        cleanEntry('notes', n)
+      )
+    );
+  }
   return {
 
     ...item,
@@ -2091,7 +2138,38 @@ function save(change, message, activity = null) {
 
 
     // Den geprüften Speicherstand übernehmen.
+    // =========================================
+    // ERSTEN LERNZETTEL-ENTWURF ÜBERNEHMEN
+    // =========================================
 
+    try {
+      const firstKey =
+        draftPrefix(storageKey, '@new') + 'new';
+
+      const firstDraft =
+        sessionStorage.getItem(firstKey);
+
+      if (firstDraft !== null) {
+        const dest =
+          draftPrefix(storageKey, state.active) +
+          'new';
+
+        if (
+          checked.profiles.some(
+            p => p.id === state.active
+          ) &&
+          !sessionStorage.getItem(dest)
+        ) {
+          sessionStorage.setItem(
+            dest,
+            firstDraft
+          );
+        }
+
+        sessionStorage.removeItem(firstKey);
+      }
+
+    } catch {}
     state = checked;
 
 
