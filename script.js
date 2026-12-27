@@ -6050,7 +6050,72 @@ function saveEntry(type, values) {
       : 'Fülle die Pflichtfelder aus.';
     return announce(message);
   }
+  // =========================================
+  // STUDYPRO – LERNZETTEL SPEICHERN
+  // =========================================
 
+  if (type === 'tasks' && previous.noteId) {
+    item.noteId = previous.noteId;
+  }
+
+  if (type === 'notes') {
+    const folder = profile().school.find(
+      f =>
+        subjectKey(f.name) ===
+        subjectKey(item.subject)
+    );
+
+    const selected = folder?.topics.find(
+      t => t.id === values.topicId
+    );
+
+    if (values.topicId && !selected) {
+      return announce(
+        'Bitte den Ordner neu auswählen.'
+      );
+    }
+
+    // Ordnerzuordnung
+
+    item.topicId = selected?.id || '';
+
+    // Favoritenstatus
+
+    item.star = values.star === 'on';
+
+    // Erstellungsdatum
+
+    item.created = previous.created || today();
+
+    // Änderungsdatum
+
+    item.updated = today();
+
+    // Versionshistorie
+
+    item.versions = Array.isArray(previous.versions)
+      ? previous.versions.slice(0, 3)
+      : [];
+
+    if (
+      previous.id &&
+      (
+        previous.body !== item.body ||
+        previous.format !== item.format
+      )
+    ) {
+      item.versions = [
+        {
+          body: previous.body,
+          format: previous.format,
+          updated: previous.updated || today()
+        },
+
+        ...item.versions
+
+      ].slice(0, 3);
+    }
+  }
   if (save((draft, active) => {
     const list = active.data[type];
     const index = list.findIndex(entry => entry.id === item.id);
