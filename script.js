@@ -304,6 +304,61 @@ function cleanEntry(type, value) {
             subject,
 
             deck,
+                      // =================================
+            // ERWEITERTER KARTEIKARTEN-EDITOR
+            // =================================
+
+            // Formatierung der Vorderseite
+
+            frontRich:
+
+              value.frontRich === true ||
+
+              value.frontRich === 'on',
+
+            // Formatierung der Rückseite
+
+            backRich:
+
+              value.backRich === true ||
+
+              value.backRich === 'on',
+
+            // Bild der Vorderseite
+
+            frontPhoto: notePhoto(
+
+              value.frontPhoto
+
+            ),
+
+            // Bild der Rückseite
+
+            backPhoto: notePhoto(
+
+              value.backPhoto
+
+            ),
+
+            // Bildbeschreibung der Vorderseite
+
+            frontAlt: text(
+
+              value.frontAlt,
+
+              160
+
+            ),
+
+            // Bildbeschreibung der Rückseite
+
+            backAlt: text(
+
+              value.backAlt,
+
+              160
+
+            ),
             frontLang: cardLanguage(
               value.frontLang
             ),
@@ -4834,7 +4889,1079 @@ $('view').addEventListener('click', event => {
 let selectedDeck = '';
 
 let cardQuery = '';
+// =========================================
+// STUDYPRO – ERWEITERTER KARTEIKARTEN-EDITOR
+// SCHRITT 20.6
+// =========================================
 
+// =========================================
+// 1. TEXT UND FORMATIERUNGEN VERARBEITEN
+// =========================================
+
+function faceText(c, side, html = false) {
+
+  const raw = c[side] || '';
+
+  // Alte Karten weiterhin als Klartext anzeigen
+
+  if (!c[side + 'Rich']) {
+
+    return html ? escape(raw) : raw;
+
+  }
+
+  // Unterstützte Formatierungen
+
+  const tags = {
+
+    '**': 'strong',
+
+    '*': 'em',
+
+    '==': 'mark',
+
+    '++': 'u',
+
+    '^^': 'sup',
+
+    ',,': 'sub',
+
+    '$$': 'var'
+
+  };
+
+  // HTML-Eingaben absichern
+
+  const s = html ? escape(raw) : raw;
+
+  return s.replace(
+
+    /(\*\*|==|\+\+|\^\^|,,|\$\$|\*)(.+?)\1/g,
+
+    (_, k, v) => {
+
+      // Klartext für Vorlesen und Antwortvergleich
+
+      if (!html) {
+
+        return k === '^^'
+
+          ? '^(' + v + ')'
+
+          : k === ',,'
+
+            ? '_(' + v + ')'
+
+            : v;
+
+      }
+
+      // =====================================
+      // MATHEMATISCHE FORMELN
+      // =====================================
+
+      if (k === '$$') {
+
+        const parts = v.split('/');
+
+        // Brüche als MathML darstellen
+
+        if (
+
+          parts.length === 2 &&
+
+          parts.every(x => x.trim())
+
+        ) {
+
+          return (
+
+            '<math>' +
+
+              '<mfrac>' +
+
+                '<mtext>' +
+
+                  parts[0] +
+
+                '</mtext>' +
+
+                '<mtext>' +
+
+                  parts[1] +
+
+                '</mtext>' +
+
+              '</mfrac>' +
+
+            '</math>'
+
+          );
+
+        }
+
+        // Quadratwurzeln darstellen
+
+        if (v.startsWith('√')) {
+
+          return (
+
+            '<math>' +
+
+              '<msqrt>' +
+
+                '<mtext>' +
+
+                  v.slice(1) +
+
+                '</mtext>' +
+
+              '</msqrt>' +
+
+            '</math>'
+
+          );
+
+        }
+
+      }
+
+      // Normale Formatierung
+
+      return (
+
+        '<' + tags[k] + '>' +
+
+        v +
+
+        '</' + tags[k] + '>'
+
+      );
+
+    }
+
+  );
+
+}
+
+// =========================================
+// 2. VOLLSTÄNDIGE KARTENSEITE DARSTELLEN
+// =========================================
+
+function cardFace(c, side) {
+
+  // Bestehende Bildvalidierung weiterverwenden
+
+  const src = notePhoto(
+
+    c[side + 'Photo']
+
+  );
+
+  return faceText(c, side, true) + (
+
+    src
+
+      ? `<img
+
+           class="note-photo"
+
+           loading="lazy"
+
+           src="${src}"
+
+           alt="${escape(c[side + 'Alt'])}"
+
+         >`
+
+      : ''
+
+  );
+
+}
+// =========================================
+// 3. KARTEIKARTEN-EDITOR INITIALISIEREN
+// =========================================
+
+function initCardEditor() {
+
+  const form = $('entry-form');
+
+  const card = editable('cards');
+
+  const submitter = form.querySelector(
+
+    '[type=submit]'
+
+  );
+
+  // Anzahl laufender Bildverarbeitungen
+
+  let busy = 0;
+
+  // Vorderseite und Rückseite vorbereiten
+
+  for (const side of ['front', 'back']) {
+
+    const field = form.elements[side];
+
+    const box = document.createElement('div');
+
+    box.className = 'stack card-tools';
+
+    // =====================================
+    // FORMATIERUNGSWERKZEUGE
+    // =====================================
+
+    const tools = {
+
+      'Fett': '**',
+
+      'Kursiv': '*',
+
+      'Markieren': '==',
+
+      'Unterstreichen': '++',
+
+      'Hoch': '^^',
+
+      'Tief': ',,',
+
+      'Formel': '$$',
+
+      '√': '',
+
+      'π': '',
+
+      '±': '',
+
+      '×': '',
+
+      '≤': '',
+
+      '≥': ''
+
+    };
+
+    // =====================================
+    // WERKZEUGLEISTE ERSTELLEN
+    // =====================================
+
+    box.innerHTML = `
+
+      <div class="row">
+
+        ${Object.keys(tools).map(k =>
+
+          button(
+
+            k,
+
+            'data-fmt="' + k + '"'
+
+          )
+
+        ).join('')}
+
+      </div>
+
+      <label class="check">
+
+        <input
+
+          type="checkbox"
+
+          name="${side}Rich"
+
+          ${card[side + 'Rich']
+
+            ? 'checked'
+
+            : ''}
+
+        >
+
+        Formatierung anzeigen
+
+      </label>
+
+      <input
+
+        type="hidden"
+
+        name="${side}Photo"
+
+        value="${notePhoto(
+
+          card[side + 'Photo']
+
+        )}"
+
+      >
+
+      <details>
+
+        <summary>
+
+          Bild hinzufügen oder ersetzen
+
+        </summary>
+
+        <label>
+
+          JPEG, PNG oder WebP bis 5 MB
+
+          <input
+
+            type="file"
+
+            accept="image/jpeg,image/png,image/webp"
+
+          >
+
+        </label>
+
+        ${input(
+
+          'Bildbeschreibung',
+
+          side + 'Alt',
+
+          card[side + 'Alt'],
+
+          'maxlength="160"'
+
+        )}
+
+        ${button(
+
+          'Bild entfernen',
+
+          'data-drop'
+
+        )}
+
+        <small>
+
+          Bilder werden mit der Karte exportiert.
+
+        </small>
+
+      </details>
+
+      <small role="status">
+
+        Vorschau
+
+      </small>
+
+      <div class="pre"></div>
+
+    `;
+
+    // Werkzeugleiste unter den Sprachzeichen einfügen
+
+    $('keys-' + side).after(box);
+
+    // =====================================
+    // FORMULARFELDER VERKNÜPFEN
+    // =====================================
+
+    const photo =
+
+      form.elements[side + 'Photo'];
+
+    const rich =
+
+      form.elements[side + 'Rich'];
+
+    const alt =
+
+      form.elements[side + 'Alt'];
+
+    const file = box.querySelector(
+
+      '[type=file]'
+
+    );
+
+    const drop = box.querySelector(
+
+      '[data-drop]'
+
+    );
+
+    const status = box.querySelector(
+
+      '[role=status]'
+
+    );
+        // =====================================
+    // 4. LIVE-VORSCHAU
+    // =====================================
+
+    function preview() {
+
+      box.lastElementChild.innerHTML = cardFace(
+
+        {
+
+          [side]: field.value,
+
+          [side + 'Rich']: rich.checked,
+
+          [side + 'Photo']: photo.value,
+
+          [side + 'Alt']: alt.value
+
+        },
+
+        side
+
+      );
+
+    }
+
+    // Änderungen automatisch erkennen
+
+    for (const el of [field, rich, alt]) {
+
+      el.addEventListener(
+
+        'input',
+
+        preview
+
+      );
+
+    }
+
+    // Erste Vorschau erstellen
+
+    preview();
+
+    // =====================================
+    // 5. FORMATIERUNGSBUTTONS
+    // =====================================
+
+    box.onclick = e => {
+
+      const key = e.target
+
+        .closest('[data-fmt]')
+
+        ?.dataset.fmt;
+
+      if (!key) return;
+
+      const a = field.selectionStart;
+
+      const b = field.selectionEnd;
+
+      const wrap = tools[key];
+
+      // Markierten Text formatieren oder
+      // mathematisches Zeichen einfügen
+
+      const value = wrap
+
+        ? wrap +
+
+          (field.value.slice(a, b) || 'Text') +
+
+          wrap
+
+        : key;
+
+      // Maximale Textlänge berücksichtigen
+
+      if (
+
+        field.value.length -
+
+        b +
+
+        a +
+
+        value.length >
+
+        field.maxLength
+
+      ) {
+
+        return announce(
+
+          'Text zu lang.'
+
+        );
+
+      }
+
+      // Formatierung automatisch aktivieren
+
+      if (wrap) {
+
+        rich.checked = true;
+
+      }
+
+      // Text einsetzen
+
+      field.setRangeText(
+
+        value,
+
+        a,
+
+        b,
+
+        'end'
+
+      );
+
+      field.focus();
+
+      preview();
+
+    };
+
+    // =====================================
+    // 6. BILD ENTFERNEN
+    // =====================================
+
+    drop.onclick = () => {
+
+      photo.value = '';
+
+      alt.value = '';
+
+      status.textContent = 'Bild entfernt';
+
+      preview();
+
+    };
+        // =====================================
+    // 7. BILDVERARBEITUNG
+    // =====================================
+
+    file.onchange = async () => {
+
+      const img = file.files[0];
+
+      file.value = '';
+
+      if (!img) return;
+
+      // Dateigröße und Dateityp überprüfen
+
+      if (
+
+        img.size > 5242880 ||
+
+        ![
+
+          'image/jpeg',
+
+          'image/png',
+
+          'image/webp'
+
+        ].includes(img.type)
+
+      ) {
+
+        status.textContent =
+
+          'Bitte JPEG, PNG oder WebP bis 5 MB auswählen.';
+
+        return;
+
+      }
+
+      let bitmap;
+
+      busy++;
+
+      // Speichern während der Verarbeitung sperren
+
+      file.disabled = true;
+
+      drop.disabled = true;
+
+      submitter.disabled = true;
+
+      status.textContent =
+
+        'Bild wird verkleinert …';
+
+      try {
+
+        bitmap = await createImageBitmap(img);
+
+        // Wurde die Ansicht bereits verlassen?
+
+        if (!form.isConnected) return;
+
+        const canvas =
+
+          document.createElement('canvas');
+
+        const ctx = canvas.getContext('2d');
+
+        // ===================================
+        // AUTOMATISCHE BILDKOMPRIMIERUNG
+        // ===================================
+
+        for (const size of [
+
+          900,
+
+          640,
+
+          420,
+
+          280
+
+        ]) {
+
+          const scale = Math.min(
+
+            1,
+
+            size / Math.max(
+
+              bitmap.width,
+
+              bitmap.height
+
+            )
+
+          );
+
+          canvas.width = Math.max(
+
+            1,
+
+            Math.round(bitmap.width * scale)
+
+          );
+
+          canvas.height = Math.max(
+
+            1,
+
+            Math.round(bitmap.height * scale)
+
+          );
+
+          // Transparente Bereiche weiß hinterlegen
+
+          ctx.fillStyle = 'white';
+
+          ctx.fillRect(
+
+            0,
+
+            0,
+
+            canvas.width,
+
+            canvas.height
+
+          );
+
+          ctx.drawImage(
+
+            bitmap,
+
+            0,
+
+            0,
+
+            canvas.width,
+
+            canvas.height
+
+          );
+
+          // JPEG mit reduzierter Dateigröße
+
+          const jpeg = notePhoto(
+
+            canvas.toDataURL(
+
+              'image/jpeg',
+
+              0.72
+
+            )
+
+          );
+
+          // Erfolgreich komprimiertes Bild übernehmen
+
+          if (jpeg) {
+
+            photo.value = jpeg;
+
+            status.textContent =
+
+              'Bild übernommen. Beschreibung prüfen.';
+
+            preview();
+
+            return;
+
+          }
+
+        }
+
+        status.textContent =
+
+          'Bitte einen kleineren Bildausschnitt wählen.';
+
+      } catch {
+
+        status.textContent =
+
+          'Das Bild konnte nicht geladen werden.';
+
+      } finally {
+
+        // Ressourcen freigeben
+
+        bitmap?.close();
+
+        file.disabled = false;
+
+        drop.disabled = false;
+
+        // Erst nach Abschluss beider Seiten
+        // darf wieder gespeichert werden
+
+        submitter.disabled = --busy > 0;
+
+      }
+
+    };
+
+  }
+
+}
+// =========================================
+// STUDYPRO – LERNVERLAUF UND PROGNOSE
+// SCHRITT 20.7
+// =========================================
+
+// =========================================
+// 1. WOCHENSTATISTIK ERSTELLEN
+// =========================================
+
+function cardWeek(pool) {
+
+  // Nur die ausgewählten Karten berücksichtigen
+
+  const ids = new Set(
+
+    pool.map(
+
+      c => 'card:' + c.id
+
+    )
+
+  );
+
+  // Nächste Wiederholungstermine sammeln
+
+  const due = pool.map(
+
+    c => reviewOf(c).due
+
+  ).filter(Boolean);
+
+  // =====================================
+  // 2. DIAGRAMMBALKEN ERSTELLEN
+  // =====================================
+
+  function bars(future) {
+
+    return Array.from(
+
+      { length: 7 },
+
+      (_, i) => {
+
+        const day = new Date();
+
+        day.setHours(12, 0, 0, 0);
+
+        // Vergangene oder kommende sieben Tage
+
+        day.setDate(
+
+          day.getDate() +
+
+          (future ? i + 1 : i - 6)
+
+        );
+
+        const key = day.toLocaleDateString(
+
+          'sv-SE'
+
+        );
+
+        // Anzahl der Karten am jeweiligen Tag
+
+        const n = future
+
+          ? due.filter(
+
+              t =>
+
+                new Date(t).toLocaleDateString(
+
+                  'sv-SE'
+
+                ) === key
+
+            ).length
+
+          : (
+
+              profile().progress.days[key]
+
+                ?.actions || []
+
+            ).filter(
+
+              a => ids.has(a)
+
+            ).length;
+
+        // Balken und Zahlenwert anzeigen
+
+        return `
+
+          <label>
+
+            ${day.toLocaleDateString(
+
+              'de-DE',
+
+              {
+
+                day: '2-digit',
+
+                month: '2-digit'
+
+              }
+
+            )}
+
+            <progress
+
+              max="${pool.length}"
+
+              value="${n}"
+
+            ></progress>
+
+            ${n}
+
+          </label>
+
+        `;
+
+      }
+
+    ).join('');
+
+  }
+
+  // =====================================
+  // 3. STATISTIKBEREICH
+  // =====================================
+
+  return `
+
+    <details>
+
+      <summary>
+
+        Lernverlauf und Prognose
+
+      </summary>
+
+      <h3>
+
+        Geübte Karten pro Tag
+
+      </h3>
+
+      ${bars(false)}
+
+      <h3>
+
+        Nächste Fälligkeiten ab morgen
+
+      </h3>
+
+      ${bars(true)}
+
+    </details>
+
+  `;
+
+}
+// =========================================
+// 4. INTELLIGENTE PRÜFUNGSVORBEREITUNG
+// =========================================
+
+function examCards(pool, date) {
+
+  // Verbleibende Kalendertage einschließlich
+  // des heutigen Tages und Prüfungstages
+
+  const days = 1 + (
+
+    Date.parse(date) -
+
+    Date.parse(today())
+
+  ) / 86400000;
+
+  // Ungültige Termine abfangen
+
+  if (
+
+    !Number.isInteger(days) ||
+
+    days < 1
+
+  ) {
+
+    return [];
+
+  }
+
+  // =====================================
+  // 5. PRIORITÄTEN BERECHNEN
+  // =====================================
+
+  const rank = c => {
+
+    const r = reviewOf(c);
+
+    // Priorität 0 – bereits fällige Karten
+
+    if (
+
+      r.last &&
+
+      r.due <= Date.now()
+
+    ) {
+
+      return 0;
+
+    }
+
+    // Bereits heute erfolgreich bearbeitete
+    // Karten zunächst zurückstellen
+
+    if (
+
+      r.last &&
+
+      new Date(r.last).toLocaleDateString(
+
+        'sv-SE'
+
+      ) === today()
+
+    ) {
+
+      return 4;
+
+    }
+
+    // Priorität 1 – schwierige Karten
+
+    if (r.difficulty >= 2) {
+
+      return 1;
+
+    }
+
+    // Priorität 2 – neue Karten
+    // Priorität 3 – bekannte Karten
+
+    return r.last ? 3 : 2;
+
+  };
+
+  // =====================================
+  // 6. KARTEN SORTIEREN
+  // =====================================
+
+  const rest = pool
+
+    .filter(
+
+      c => rank(c) < 4
+
+    )
+
+    .sort(
+
+      (a, b) =>
+
+        rank(a) - rank(b) ||
+
+        reviewOf(a).last - reviewOf(b).last
+
+    );
+
+  // =====================================
+  // 7. DRINGENDE KARTEN ERMITTELN
+  // =====================================
+
+  const urgent = rest.filter(
+
+    c => rank(c) < 2
+
+  ).length;
+
+  // =====================================
+  // 8. TAGESZIEL BERECHNEN
+  // =====================================
+
+  const target = Math.ceil(
+
+    pool.length / days
+
+  );
+
+  // =====================================
+  // 9. HEUTIGE LERNRUNDE ZUSAMMENSTELLEN
+  // =====================================
+
+  return rest.slice(
+
+    0,
+
+    Math.max(
+
+      urgent,
+
+      target - (pool.length - rest.length)
+
+    )
+
+  );
+
+}
 
 // Eindeutige Zuordnung von Fach und Set
 
