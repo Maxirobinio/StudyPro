@@ -5075,7 +5075,22 @@ function cardRound() {
 
   // Aktuelle Fach-, Stapel- und Suchfilter übernehmen
 
-  const pool = filteredCards();
+   const pool = filteredCards().map(card => ({
+
+    ...card,
+
+    // Originalkarte für die visuelle Darstellung
+
+    original: card,
+
+    // Text ohne Formatierungszeichen
+    // für Vergleich und Multiple Choice
+
+    front: faceText(card, 'front'),
+
+    back: faceText(card, 'back')
+
+  }));
 
   if (!pool.length) {
 
@@ -5165,8 +5180,7 @@ function cardRound() {
 
     0,
 
-    10 - used
-
+    (profile().cardLimit ?? 10) - used
   );
 
   // =========================================
@@ -5258,7 +5272,29 @@ function cardRound() {
         )}
 
       </small>
+      ${cardWeek(pool)}
 
+      <label>
+
+        Neue Karten pro Tag
+
+        <input
+
+          type="number"
+
+          min="0"
+
+          max="100"
+
+          required
+
+          name="daily"
+
+          value="${escape(profile().cardLimit ?? 10)}"
+
+        >
+
+      </label>
       <label>
 
         Auswahl
@@ -5288,7 +5324,11 @@ function cardRound() {
             Alle ausgewählten Karten
 
           </option>
+          <option value="exam">
 
+            Prüfungsvorbereitung
+
+          </option>
         </select>
 
       </label>
@@ -5296,7 +5336,38 @@ function cardRound() {
       <small>
 
         Heute noch ${quota} neue Karten im Tagesplan.
+        <span id="quota-info">
 
+          Heute noch ${quota} neue Karten im Tagesplan.
+
+        </span>
+
+        Das Limit gilt nur für den Tagesplan.
+
+      </small>
+
+      <label id="exam-field" hidden>
+
+        Prüfungstag
+
+        <input
+
+          type="date"
+
+          name="examDate"
+
+          min="${today()}"
+
+          value="${escape(profile().cardExam || '')}"
+
+        >
+
+      </label>
+
+      <small>
+
+        Am Prüfungstag werden alle heute noch
+        nicht geübten Karten angeboten.
       </small>
 
       <label>
@@ -5393,7 +5464,59 @@ function cardRound() {
   let hits = 0;
 
   const form = d.querySelector('form');
+  // =========================================
+  // LERNPLAN-EINSTELLUNGEN INITIALISIEREN
+  // =========================================
 
+  const fields = form.elements;
+
+  // Tageslimit live aktualisieren
+
+  fields.daily.oninput = () => {
+
+    d.querySelector(
+
+      '#quota-info'
+
+    ).textContent =
+
+      'Heute noch ' +
+
+      Math.max(
+
+        0,
+
+        Number(fields.daily.value) - used
+
+      ) +
+
+      ' neue Karten im Tagesplan.';
+
+  };
+
+  // Prüfungsdatum nur im Prüfungsmodus anzeigen
+
+  fields.scope.onchange = () => {
+
+    const exam =
+
+      fields.scope.value === 'exam';
+
+    d.querySelector(
+
+      '#exam-field'
+
+    ).hidden = !exam;
+
+    fields.examDate.disabled = !exam;
+
+    fields.examDate.required = exam;
+
+  };
+
+  // Anfangszustand herstellen
+
+  fields.scope.onchange();
   form.onsubmit = e => {
 
     e.preventDefault();
@@ -5403,7 +5526,55 @@ function cardRound() {
     const f = form.elements;
 
     const scope = f.scope.value;
+    // =========================================
+    // PERSÖNLICHEN LERNPLAN SPEICHERN
+    // =========================================
 
+    const limit = Number(f.daily.value);
+
+    const date = scope === 'exam'
+
+      ? f.examDate.value
+
+      : profile().cardExam;
+
+    // Nur bei tatsächlichen Änderungen speichern
+
+    if (
+
+      limit !== (profile().cardLimit ?? 10) ||
+
+      date !== profile().cardExam
+
+    ) {
+
+      if (!save(
+
+        (_, p) => {
+
+          p.cardLimit = limit;
+
+          p.cardExam = date;
+
+        },
+
+        'Lernplan gespeichert.'
+
+      )) {
+
+        form.querySelector(
+
+          '[role=alert]'
+
+        ).textContent =
+
+          'Speichern fehlgeschlagen.';
+
+        return;
+
+      }
+
+    }
     // Passende Karten auswählen
 
     const pick = fn =>
@@ -5417,9 +5588,12 @@ function cardRound() {
     // =========================================
     // 9. KARTENAUSWAHL FESTLEGEN
     // =========================================
+    
+    queue = scope === 'exam'
 
-    queue = scope === 'plan'
+      ? examCards(pool, date)
 
+      : scope === 'plan'
       ? [
 
           ...pick(due),
@@ -5428,8 +5602,13 @@ function cardRound() {
 
             r => !r.last
 
-          ).slice(0, quota)
+               ).slice(
 
+            0,
+
+            Math.max(0, limit - used)
+
+          )
         ]
 
       : scope === 'all'
@@ -5456,7 +5635,11 @@ function cardRound() {
 
       ).textContent =
 
-        'Keine passenden Karten. Andere Auswahl wählen.';
+          scope === 'exam'
+
+          ? 'Heutiges Prüfungsziel erreicht.'
+
+          : 'Keine passenden Karten.';
 
       return;
 
@@ -5646,8 +5829,13 @@ function cardRound() {
 
         <h3 class="pre">
 
-          ${escape(c[front])}
+                 ${cardFace(
 
+            c.original,
+
+            front
+
+          )}
         </h3>
 
         <div
@@ -5749,7 +5937,13 @@ function cardRound() {
 
       <p class="pre">
 
-        ${escape(solution)}
+          ${cardFace(
+
+          queue[index].original,
+
+          back
+
+        )}
 
       </p>
 
@@ -6454,7 +6648,13 @@ function cardStage() {
 
     '">' +
 
-    escape(content) +
+    cardFace(
+
+      card,
+
+      flipped ? 'back' : 'front'
+
+    ) +
 
     '</span>';
 
@@ -6669,8 +6869,7 @@ function deckTools() {
       <small>
 
         Export und Teilen enthalten die Karten
-        mit Fach und Sprache, ohne Lernfortschritt.
-
+            mit Fach, Sprache und Bildern, ohne Lernfortschritt.
       </small>
 
     </details>
@@ -6714,8 +6913,11 @@ $('view').addEventListener('click', async e => {
 
         f.front.value ||
 
-        f.back.value
+              f.back.value ||
 
+        f.frontPhoto.value ||
+
+        f.backPhoto.value
       ) &&
 
       !confirm(
@@ -7311,7 +7513,11 @@ function libraryList() {
 
           ${pill(item.deck || 'Ohne Set')}
 
-          <h3>${escape(item.front)}</h3>
+                   <h3 class="pre">
+
+            ${cardFace(item, 'front')}
+
+          </h3>
 
           <details>
 
@@ -7320,7 +7526,7 @@ function libraryList() {
             </summary>
 
             <p class="pre">
-              ${escape(item.back)}
+                         ${cardFace(item, 'back')}
             </p>
 
           </details>
@@ -9930,6 +10136,13 @@ function render() {
   // =========================================
 
    $('view').innerHTML = content + hints;
+    // =========================================
+  // ERWEITERTEN KARTEIKARTEN-EDITOR STARTEN
+  // =========================================
+
+  if (page === 'cards') {
+    initCardEditor();
+  }
   // Lernzettel-Editor initialisieren
 
   if (page === 'notes') {
@@ -12562,7 +12775,13 @@ function schoolDetail(f) {
           >
 
             <summary>
-              ${escape(title)} ${escape(info)}
+                         ${
+                type === 'cards'
+                  ? cardFace(r, 'front')
+                  : escape(title)
+              }
+
+              ${escape(info)}
             </summary>
 
             <small>
@@ -12573,7 +12792,11 @@ function schoolDetail(f) {
               type === 'notes' &&
               typeof noteHTML === 'function'
                 ? noteHTML(r)
-                : `<p class="pre">${escape(body)}</p>`
+                             : `<p class="pre">${
+                    type === 'cards'
+                      ? cardFace(r, 'back')
+                      : escape(body)
+                  }</p>`
             }
 
             <form
@@ -13902,7 +14125,7 @@ $('view').addEventListener('click', event => {
 
   const voice =
     new SpeechSynthesisUtterance(
-      card[face]
+         faceText(card, face)
     );
 
 
