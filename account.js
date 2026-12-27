@@ -23,7 +23,12 @@ let auth;
 let sdk;
 let registering = false;
 let busy = false;
+window.studyProOwnsStorage = key => {
+  const uid = auth?.currentUser?.uid;
 
+  return !!uid &&
+    key === 'studypro-v2:konto:' + uid;
+};
 function setBusy(value) {
   busy = value;
 
