@@ -2876,3 +2876,239 @@ p[role="status"][data-kind="info"] {
   }
 
 }
+/* =========================================
+   STUDYPRO 1.5.0
+   ERWEITERTE KONTOVERWALTUNG
+   ========================================= */
+
+
+/* =========================================
+   1. KONTOFENSTER
+   ========================================= */
+
+#account-dialog {
+
+  width: min(
+
+    490px,
+
+    calc(100% - 24px)
+
+  );
+
+
+  max-height: 88dvh;
+
+
+  overscroll-behavior: contain;
+
+
+  box-shadow:
+
+    0 20px 70px rgba(23, 16, 53, 0.24);
+
+}
+
+
+/* =========================================
+   2. KONTOKARTEN
+   ========================================= */
+
+#account-dialog .account-card,
+
+#account-dialog details {
+
+  padding: 16px;
+
+
+  border:
+
+    1px solid var(--line);
+
+
+  border-radius: 16px;
+
+}
+
+
+/* =========================================
+   3. ANGEMELDETER BENUTZER
+   ========================================= */
+
+#account-dialog .account-card {
+
+  background: var(--pale);
+
+  color: var(--text);
+
+}
+
+
+#account-address {
+
+  display: block;
+
+  overflow-wrap: anywhere;
+
+}
+
+
+/* =========================================
+   4. SICHERHEITSMENÜ
+   ========================================= */
+
+#account-dialog summary {
+
+  cursor: pointer;
+
+
+  font-weight: 700;
+
+
+  padding-block: 8px;
+
+}
+
+
+#security-form {
+
+  margin-top: 16px;
+
+}
+
+
+/* =========================================
+   5. EINGABEFELDER
+   ========================================= */
+
+#account-dialog input:not([type="checkbox"]),
+
+#account-dialog select {
+
+  width: 100%;
+
+  min-width: 0;
+
+
+  font-size: 1rem;
+
+}
+
+
+/* =========================================
+   6. BUTTONS UND BEDIENELEMENTE
+   ========================================= */
+
+#account-dialog .row {
+
+  flex-wrap: wrap;
+
+}
+
+
+#account-dialog .button {
+
+  white-space: normal;
+
+}
+
+
+/* =========================================
+   7. BESTÄTIGTE E-MAIL-ADRESSE
+   ========================================= */
+
+#mail-status[data-ok="true"] {
+
+  color: var(--status-success);
+
+}
+
+
+/* =========================================
+   8. SICHERHEITSWARNUNGEN
+   ========================================= */
+
+#delete-row,
+
+#account-message[data-kind="error"] {
+
+  color: var(--status-error);
+
+}
+
+
+/* =========================================
+   9. KONTO LÖSCHEN
+   ========================================= */
+
+#apply-security[data-delete="true"] {
+
+  background: #991b34;
+
+  color: #ffffff;
+
+}
+
+
+/* =========================================
+   10. STATUSMELDUNGEN
+   ========================================= */
+
+#account-message:not(:empty) {
+
+  position: sticky;
+
+  bottom: 0;
+
+
+  background: var(--surface);
+
+
+  padding: 12px;
+
+  margin: 0;
+
+
+  border: 1px solid var(--line);
+
+  border-radius: 12px;
+
+
+  overflow-wrap: anywhere;
+
+}
+
+
+/* =========================================
+   11. ERFOLGSMELDUNGEN
+   ========================================= */
+
+#account-message[data-kind="success"] {
+
+  color: var(--status-success);
+
+}
+
+
+/* =========================================
+   12. SMARTPHONES
+   ========================================= */
+
+@media (max-width: 480px) {
+
+  #account-dialog .row .button {
+
+    width: 100%;
+
+  }
+
+
+  #account-dialog .account-card,
+
+  #account-dialog details {
+
+    padding: 12px;
+
+  }
+
+}
