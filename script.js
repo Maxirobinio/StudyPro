@@ -2320,77 +2320,1185 @@ function shareScreen() {
         </label>`).join('')}
         <div>${submit('Auswahl herunterladen')}</div>
       </form>` : empty('Erstelle zuerst Lernmaterialien.')}`)}
-    ${panel(`<h2>Profil sichern und importieren</h2>
-      <p class="muted">Die Sicherung enthält auch Aufgaben, Noten und Quizversuche. Ein Import ergänzt das aktive Profil um neue Einträge.</p>
-      <div>${action('Profilsicherung herunterladen', 'backup')}</div>
-      <label>StudyPro-Datei auswählen<input id="import-file" type="file" accept=".json,application/json"></label>`)}    ${panel(`
+       ${panel(`
+
+      <h2>Private Sicherung</h2>
+
+      <p>
+
+        Aktives Profil:
+
+        <strong>
+
+          ${escape(profile().name)}
+
+        </strong>
+
+      </p>
+
+
+      <p class="muted">
+
+        Enthält Lerninhalte, Noten, Profilbild,
+        Einstellungen, Fachziele und XP.
+
+        Die JSON-Datei ist unverschlüsselt.
+
+        Zum Weitergeben bitte
+        „Lernmaterial teilen“ verwenden.
+
+      </p>
+
+
+      <div class="stack">
+
+        ${action(
+          'Aktives Profil sichern',
+          'backup'
+        )}
+
+        ${action(
+          'Alle Profile dieses Bereichs sichern',
+          'backup-all'
+        )}
+
+      </div>
+
+
+      <h3>Sicherung oder Lernmaterial öffnen</h3>
+
+
+      <p>
+
+        Neue Sicherungen werden als zusätzliche
+        Profile geladen.
+
+        Vor dem Speichern erscheint eine Vorschau.
+
+      </p>
+
+
+      <label>
+
+        Datei auswählen
+
+        <input
+
+          id="import-file"
+
+          type="file"
+
+          accept=".json,application/json"
+
+        >
+
+      </label>
+
+    `)}
+
+
+    ${panel(`
 
       <h2>Lernfortschritt</h2>
 
+
       <p>
-        ${pill(profile().progress.xp + ' XP insgesamt')}
+
+        ${pill(
+          profile().progress.xp + ' XP insgesamt'
+        )}
+
       </p>
+
 
       <p class="muted">
-        Tagesübersicht für das aktive Profil
-        mit Aufgaben, Quiz und XP.
+
+        Tagesübersicht mit Aufgaben, Quiz und XP.
+
       </p>
 
+
       <div>
+
         ${action(
           'Fortschritt als CSV herunterladen',
           'export-progress'
         )}
+
       </div>
 
     `)}
+
   </div>`;
+
 }
+
+
+// =========================================
+// STUDYPRO – DATEIEN EXPORTIEREN
+// =========================================
 
 function download(kind, entries) {
-  const payload = JSON.stringify({ app: 'StudyPro', version: 2, kind, data: entries }, null, 2);
-  const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = kind === 'backup' ? 'studypro-profilsicherung.json' : 'studypro-lernmaterial.json';
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-  announce('Download gestartet.');
-}
 
-async function importFile(file) {
-  if (!file) return;
-  const target = state.active;
-  let incoming;
   try {
-    const payload = JSON.parse(await file.text());
-    if (payload?.app === 'StudyPro' && payload.version === 2 && ['materials', 'backup'].includes(payload.kind)) {
-      const keys = payload.kind === 'backup' ? types : materials;
-      if (!keys.every(type => Array.isArray(payload.data?.[type]))) throw new Error();
-      incoming = normalize(Object.fromEntries(keys.map(type => [type, payload.data[type]])));
-    } else if (['notes', 'cards', 'tasks', 'grades'].every(type => Array.isArray(payload?.[type]))) {
-      incoming = normalize(payload);
-    } else {
-      throw new Error();
+
+    // =========================================
+    // DATEITYP BESTIMMEN
+    // =========================================
+
+    const backup = kind === 'profile-backup';
+
+
+    // =========================================
+    // DATEIINHALT ERSTELLEN
+    // =========================================
+
+    const payload = {
+
+      app: 'StudyPro',
+
+      version: backup ? 3 : 2,
+
+      kind,
+
+      createdAt: new Date().toISOString(),
+
+
+      // Private Sicherungen enthalten
+      // die vollständigen Profildaten.
+      //
+      // Geteilte Lernmaterialien enthalten
+      // ausschließlich ausgewählte Lerninhalte.
+
+      data: backup
+
+        ? entries
+
+        : Object.fromEntries(
+
+            materials.map(type => [
+
+              type,
+
+              entries[type].map(
+
+                item => cleanEntry(type, item)
+
+              )
+
+            ])
+
+          )
+
+    };
+
+
+    // =========================================
+    // JSON-DATEI ERSTELLEN
+    // =========================================
+
+    const blob = new Blob(
+
+      [JSON.stringify(payload)],
+
+      {
+
+        type: 'application/json'
+
+      }
+
+    );
+
+
+    // =========================================
+    // DOWNLOAD VORBEREITEN
+    // =========================================
+
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement('a');
+
+    link.href = url;
+
+
+    const prefix = backup
+
+      ? 'sicherung'
+
+      : 'lernmaterial';
+
+
+    // Zeitstempel im Dateinamen verwenden.
+
+    link.download =
+
+      'studypro-' +
+
+      prefix +
+
+      '-' +
+
+      Date.now() +
+
+      '.json';
+
+
+    // =========================================
+    // DOWNLOAD AUSLÖSEN
+    // =========================================
+
+    try {
+
+      document.body.append(link);
+
+      link.click();
+
+
+      announce(
+
+        'Download angefordert. Prüfe deinen Downloadordner.'
+
+      );
+
+
+    } finally {
+
+      // Temporäres Element entfernen.
+
+      link.remove();
+
+
+      // Temporäre Download-Adresse freigeben.
+
+      setTimeout(
+
+        () => URL.revokeObjectURL(url),
+
+        30000
+
+      );
+
     }
+
+
   } catch {
-    return announce('Diese Datei ist keine gültige StudyPro-Datei.');
+
+    announce(
+
+      'Download fehlgeschlagen. Prüfe den Browserspeicher.'
+
+    );
+
   }
 
-  if (target !== state.active) return announce('Wähle die Datei im gewünschten Profil erneut aus.');
+}
 
-  const additions = types.flatMap(type => {
-    const existing = new Set(data()[type].map(item => item.id));
-    return incoming[type].filter(item => !existing.has(item.id)).map(item => [type, item]);
+
+// =========================================
+// STUDYPRO – PROFILSICHERUNG ERSTELLEN
+// =========================================
+
+function exportBackup(all) {
+
+  try {
+
+    // =========================================
+    // SPEICHERZUSTAND ÜBERPRÜFEN
+    // =========================================
+
+    if (
+
+      lastSnapshot === undefined ||
+
+      localStorage.getItem(storageKey)
+        !== lastSnapshot
+
+    ) {
+
+      return announce(
+
+        'Speicherstand unklar. Sichere offene Eingaben und lade neu.'
+
+      );
+
+    }
+
+
+    // =========================================
+    // ZU SICHERNDE PROFILE AUSWÄHLEN
+    // =========================================
+
+    const snapshot = {
+
+      active: state.active,
+
+      profiles: all
+
+        ? state.profiles
+
+        : [profile()]
+
+    };
+
+
+    // =========================================
+    // BESTÄTIGUNG BEI ALLEN PROFILEN
+    // =========================================
+
+    if (
+
+      all &&
+
+      !window.confirm(
+
+        'Alle ' +
+
+        snapshot.profiles.length +
+
+        ' Profile dieses Bereichs inklusive Noten und Bildern sichern? ' +
+
+        'Die Datei ist unverschlüsselt.'
+
+      )
+
+    ) {
+
+      return;
+
+    }
+
+
+    // =========================================
+    // SICHERUNG HERUNTERLADEN
+    // =========================================
+
+    download(
+
+      'profile-backup',
+
+      snapshot
+
+    );
+
+
+  } catch {
+
+    announce(
+
+      'Auf den aktuellen Speicherstand konnte nicht zugegriffen werden.'
+
+    );
+
+  }
+
+}
+
+
+// =========================================
+// STUDYPRO – IMPORTZUSAMMENFASSUNG
+// =========================================
+
+function backupSummary(entries) {
+
+  return types.map(
+
+    type =>
+
+      labels[type] +
+
+      ': ' +
+
+      entries[type].length
+
+  ).join(' · ');
+
+}
+
+
+// =========================================
+// STUDYPRO – PROFILE WIEDERHERSTELLEN
+// =========================================
+
+function restoreProfiles(source) {
+
+  // =========================================
+  // GRUNDSTRUKTUR ÜBERPRÜFEN
+  // =========================================
+
+  checkStorage(
+
+    isRecord(source) &&
+
+    Array.isArray(source.profiles)
+
+  );
+
+
+  // =========================================
+  // EINZELNE PROFILE ÜBERPRÜFEN
+  // =========================================
+
+  for (const p of source.profiles) {
+
+    checkStorage(
+
+      isRecord(p) &&
+
+      isRecord(p.settings) &&
+
+      isRecord(p.data)
+
+    );
+
+
+    // Alle unterstützten Datentypen
+    // müssen vorhanden sein.
+
+    checkStorage(
+
+      types.every(
+
+        type => Array.isArray(p.data[type])
+
+      )
+
+    );
+
+
+    // =========================================
+    // FORTSCHRITT ÜBERPRÜFEN
+    // =========================================
+
+    checkStorage(
+
+      isRecord(p.progress) &&
+
+      validXP(p.progress.xp)
+
+    );
+
+
+    checkStorage(
+
+      isRecord(p.progress.days) &&
+
+      isRecord(p.progress.subjects)
+
+    );
+
+
+    // =========================================
+    // PROFILBILD ÜBERPRÜFEN
+    // =========================================
+
+    checkStorage(
+
+      p.avatar === null ||
+
+      (
+
+        typeof p.avatar === 'string' &&
+
+        p.avatar.startsWith(
+          'data:image/jpeg;base64,'
+        )
+
+      )
+
+    );
+
+
+    // =========================================
+    // AUSGEBLENDETE BEREICHE ÜBERPRÜFEN
+    // =========================================
+
+    checkStorage(
+
+      p.settings.hiddenPages === undefined ||
+
+      (
+
+        Array.isArray(p.settings.hiddenPages) &&
+
+        p.settings.hiddenPages.every(
+
+          key => typeof key === 'string'
+
+        )
+
+      )
+
+    );
+
+
+    // =========================================
+    // DESIGNEINSTELLUNGEN ÜBERPRÜFEN
+    // =========================================
+
+    for (const key of [
+
+      'color',
+
+      'shape',
+
+      'mascotName'
+
+    ]) {
+
+      checkStorage(
+
+        p.settings[key] === undefined ||
+
+        typeof p.settings[key] === 'string'
+
+      );
+
+    }
+
+
+    // =========================================
+    // EINTRAGS-IDs ÜBERPRÜFEN
+    // =========================================
+
+    for (const type of types) {
+
+      checkStorage(
+
+        p.data[type].every(
+
+          item =>
+
+            isRecord(item) &&
+
+            text(item.id, 100)
+
+        )
+
+      );
+
+    }
+
+  }
+
+
+  // =========================================
+  // ZENTRALE PRÜFUNG AUS SCHRITT 2
+  // =========================================
+
+  const incoming = decodeState(source);
+
+
+  // =========================================
+  // VORHANDENE PROFILNAMEN SAMMELN
+  // =========================================
+
+  const names = new Set(
+
+    state.profiles.map(
+
+      p => p.name.toLowerCase()
+
+    )
+
+  );
+
+
+  let selected;
+
+  const totals = blank();
+
+
+  // =========================================
+  // UNABHÄNGIGE PROFILKOPIEN ERSTELLEN
+  // =========================================
+
+  const copies = incoming.profiles.map(p => {
+
+    let n = 1;
+
+    let name;
+
+
+    // Eindeutigen Profilnamen erstellen.
+
+    do {
+
+      const suffix = n === 1
+
+        ? ' (Kopie)'
+
+        : ' (Kopie ' + n + ')';
+
+
+      name =
+
+        p.name.slice(
+
+          0,
+
+          50 - suffix.length
+
+        ).trimEnd() +
+
+        suffix;
+
+
+      n++;
+
+
+    } while (
+
+      names.has(name.toLowerCase())
+
+    );
+
+
+    names.add(
+
+      name.toLowerCase()
+
+    );
+
+
+    // Neue Profil-ID erzeugen.
+    // Bestehende Profile bleiben erhalten.
+
+    const copy = {
+
+      ...p,
+
+      id: id(),
+
+      name
+
+    };
+
+
+    // Ursprünglich aktives Profil merken.
+
+    if (p.id === incoming.active) {
+
+      selected = copy;
+
+    }
+
+
+    // Anzahl der Lerninhalte erfassen.
+
+    for (const type of types) {
+
+      totals[type] = totals[type].concat(
+
+        p.data[type]
+
+      );
+
+    }
+
+
+    return copy;
+
   });
 
-  if (!additions.length) return announce('Keine neuen Einträge in dieser Datei.');
-  const message = additions.length === 1 ? '1 neuer Eintrag importiert.' : `${additions.length} neue Einträge importiert.`;
-  if (save((draft, active) => {
-    for (const [type, item] of additions) active.data[type].push(item);
-  }, message)) render();
+
+  // =========================================
+  // IMPORTZIEL BESTIMMEN
+  // =========================================
+
+  const destination =
+
+    storageKey === guestStorageKey
+
+      ? 'Gastbereich'
+
+      : 'angemeldetes Konto';
+
+
+  // =========================================
+  // IMPORTVORSCHAU ERSTELLEN
+  // =========================================
+
+  const preview = [
+
+    'Ziel: ' + destination,
+
+    'Neue Profile: ' + copies.length,
+
+
+    ...copies.slice(0, 5).map(
+
+      p =>
+
+        p.name +
+
+        ' · ' +
+
+        p.progress.xp +
+
+        ' XP'
+
+    ),
+
+
+    copies.length > 5
+
+      ? 'Weitere Profile: ' + (copies.length - 5)
+
+      : '',
+
+
+    backupSummary(totals),
+
+
+    'Einstellungen, Bilder und Fortschritt werden mitkopiert.',
+
+
+    'Bestehende Profile bleiben erhalten. Keine XP werden addiert.',
+
+
+    'Danach aktiv: ' + selected.name,
+
+
+    'Jetzt als Kopie wiederherstellen?'
+
+  ].filter(Boolean).join('\n');
+
+
+  // =========================================
+  // NUTZERBESTÄTIGUNG ABWARTEN
+  // =========================================
+
+  if (!window.confirm(preview)) {
+
+    return;
+
+  }
+
+
+  // =========================================
+  // GEPRÜFTE PROFILE SPEICHERN
+  // =========================================
+
+  if (
+
+    save(
+
+      draft => {
+
+        draft.profiles.push(...copies);
+
+        draft.active = selected.id;
+
+      },
+
+      'Sicherung als Kopie wiederhergestellt.'
+
+    )
+
+  ) {
+
+    // Laufende Quiz, Suchfilter und
+    // temporäre Profildaten zurücksetzen.
+
+    resetProfileView();
+
+
+    // Wiederhergestellte Profile anzeigen.
+
+    navigate('profiles');
+
+  }
+
+}
+
+
+// =========================================
+// STUDYPRO – ÄLTERE DATEIEN IMPORTIEREN
+// =========================================
+
+function importEntries(payload) {
+
+  let source;
+
+  let keys;
+
+
+  // =========================================
+  // STUDYPRO-VERSION 2 ERKENNEN
+  // =========================================
+
+  if (
+
+    payload.app === 'StudyPro' &&
+
+    payload.version === 2 &&
+
+    [
+
+      'materials',
+
+      'backup'
+
+    ].includes(payload.kind)
+
+  ) {
+
+    source = payload.data;
+
+
+    keys = payload.kind === 'backup'
+
+      ? types
+
+      : materials;
+
+
+  } else if (
+
+    // Ältere StudyPro-Dateien ohne
+    // Versionsnummer unterstützen.
+
+    !Object.hasOwn(payload, 'app') &&
+
+    !Object.hasOwn(payload, 'version') &&
+
+    [
+
+      'notes',
+
+      'cards',
+
+      'tasks',
+
+      'grades'
+
+    ].every(
+
+      key => Array.isArray(payload[key])
+
+    )
+
+  ) {
+
+    source = payload;
+
+
+    keys = types.filter(
+
+      key => Object.hasOwn(source, key)
+
+    );
+
+
+  } else {
+
+    throw new Error('format');
+
+  }
+
+
+  // =========================================
+  // LERNINHALTE ÜBERPRÜFEN
+  // =========================================
+
+  checkStorage(
+
+    isRecord(source) &&
+
+    keys.every(
+
+      key => Array.isArray(source[key])
+
+    )
+
+  );
+
+
+  const subset = Object.fromEntries(
+
+    keys.map(
+
+      key => [key, source[key]]
+
+    )
+
+  );
+
+
+  const incoming = prepareProfile({
+
+    name: 'Import',
+
+    data: subset
+
+  }).data;
+
+
+  // =========================================
+  // DOPPELTE EINTRÄGE ERKENNEN
+  // =========================================
+
+  const additions = blank();
+
+  let skipped = 0;
+
+
+  for (const type of keys) {
+
+    const known = new Set(
+
+      data()[type].map(
+
+        item => item.id
+
+      )
+
+    );
+
+
+    for (const item of incoming[type]) {
+
+      if (known.has(item.id)) {
+
+        skipped++;
+
+      } else {
+
+        additions[type].push(
+
+          cleanEntry(type, item)
+
+        );
+
+      }
+
+    }
+
+  }
+
+
+  // =========================================
+  // LEEREN IMPORT VERHINDERN
+  // =========================================
+
+  if (
+
+    !types.some(
+
+      key => additions[key].length
+
+    )
+
+  ) {
+
+    return announce(
+
+      'Keine neuen Einträge. Gleiche IDs werden übersprungen.'
+
+    );
+
+  }
+
+
+  // =========================================
+  // IMPORTVORSCHAU
+  // =========================================
+
+  const preview = [
+
+    'Ergänzen in: ' + profile().name,
+
+    backupSummary(additions),
+
+    'Bereits vorhandene IDs übersprungen: ' + skipped,
+
+    'Bestehende Einträge, XP und Einstellungen bleiben unverändert.',
+
+    'Jetzt importieren?'
+
+  ].join('\n');
+
+
+  if (!window.confirm(preview)) {
+
+    return;
+
+  }
+
+
+  // =========================================
+  // NEUE EINTRÄGE SPEICHERN
+  // =========================================
+
+  if (
+
+    save(
+
+      (draft, active) => {
+
+        for (const type of types) {
+
+          active.data[type] =
+
+            active.data[type].concat(
+
+              additions[type]
+
+            );
+
+        }
+
+      },
+
+      'Lerninhalte importiert.'
+
+    )
+
+  ) {
+
+    render();
+
+  }
+
+}
+
+
+// =========================================
+// STUDYPRO – DATEI EINLESEN
+// =========================================
+
+async function importFile(file) {
+
+  if (!file) {
+
+    return;
+
+  }
+
+
+  // =========================================
+  // SPEICHERSPERRE ÜBERPRÜFEN
+  // =========================================
+
+  if (lastSnapshot === undefined) {
+
+    return announce(
+
+      'Speichern ist gesperrt.'
+
+    );
+
+  }
+
+
+  // =========================================
+  // AKTUELLEN ZUSTAND MERKEN
+  // =========================================
+
+  const target = state;
+
+  const key = storageKey;
+
+
+  try {
+
+    // =========================================
+    // DATEI EINLESEN UND JSON VERARBEITEN
+    // =========================================
+
+    const payload = JSON.parse(
+
+      (await file.text()).replace(
+
+        /^\uFEFF/,
+
+        ''
+
+      )
+
+    );
+
+
+    // =========================================
+    // PROFIL- UND KONTOWECHSEL ERKENNEN
+    // =========================================
+
+    if (
+
+      state !== target ||
+
+      storageKey !== key ||
+
+      page !== 'share'
+
+    ) {
+
+      return announce(
+
+        'Profil oder Ansicht geändert. Bitte Datei erneut auswählen.'
+
+      );
+
+    }
+
+
+    // =========================================
+    // DATEISTRUKTUR ÜBERPRÜFEN
+    // =========================================
+
+    checkStorage(
+
+      isRecord(payload)
+
+    );
+
+
+    // =========================================
+    // VOLLSTÄNDIGE PROFILSICHERUNG
+    // =========================================
+
+    if (
+
+      payload.app === 'StudyPro' &&
+
+      payload.version === 3 &&
+
+      payload.kind === 'profile-backup'
+
+    ) {
+
+      restoreProfiles(
+
+        payload.data
+
+      );
+
+
+    } else {
+
+      // =========================================
+      // LERNMATERIAL ODER ÄLTERE SICHERUNG
+      // =========================================
+
+      importEntries(payload);
+
+    }
+
+
+  } catch {
+
+    // =========================================
+    // FEHLERBEHANDLUNG
+    // =========================================
+
+    announce(
+
+      'Datei unlesbar, unvollständig oder nicht unterstützt.'
+
+    );
+
+  }
+
 }
 
 function profilesScreen() {
@@ -2722,8 +3830,25 @@ document.addEventListener('click', event => {
       }
       break;
     }
+    // =========================================
+    // STUDYPRO – AKTIVES PROFIL SICHERN
+    // =========================================
+
     case 'backup':
-      download('backup', data());
+
+      exportBackup(false);
+
+      break;
+
+
+    // =========================================
+    // STUDYPRO – ALLE PROFILE SICHERN
+    // =========================================
+
+    case 'backup-all':
+
+      exportBackup(true);
+
       break;
     case 'select-all':
     case 'select-none':
