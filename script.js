@@ -769,6 +769,19 @@ function prepareProfile(item) {
     );
 
   }
+    // =========================================
+  // STUDYPRO – KALENDERDATEN ÜBERPRÜFEN
+  // =========================================
+
+  if (item.events !== undefined) {
+
+    checkStorage(
+
+      SchoolCal.valid(item.events)
+
+    );
+
+  }
   return {
 
     ...item,
@@ -2976,7 +2989,7 @@ function dashboard() {
   // =========================================
 
   return `
-
+    ${SchoolCal.home()}
     <div class="home-top">
 
 
@@ -9298,7 +9311,14 @@ function plannerScreen() {
 
 
   return `
+    <section
+      class="panel stack"
+      id="school-cal"
+    >
 
+      ${SchoolCal.view()}
+
+    </section>
     <div class="columns">
 
       ${entryForm(
@@ -15888,6 +15908,9 @@ function resetProfileView() {
     // Aufgabenfilter beim Profilwechsel zurücksetzen
 
   taskFilter = {};
+    // Kalendereinstellungen zurücksetzen
+
+  SchoolCal.reset();
     // Laufenden Prüfungs-Timer beenden
 
   clearInterval(quiz?.exam?.timer);
