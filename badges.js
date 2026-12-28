@@ -1255,7 +1255,7 @@ if ($('badge-options')) {
   // =========================================
 
   return {
-
+    check,
     update,
 
     view,
