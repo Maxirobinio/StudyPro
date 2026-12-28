@@ -633,7 +633,906 @@ const GradeBook = (() => {
   // =========================================
   // 12. LEISTUNGSDASHBOARD
   // =========================================
+  // =========================================
+  // STUDYPRO – SCHRITT 25.1
+  // ERWEITERTE LEISTUNGSANALYSE
+  // =========================================
 
+
+  // =========================================
+  // 1. INDIVIDUELLE FACHREGELN LADEN
+  // =========================================
+
+  function rule(scale, subject) {
+
+    const list = profile().gradeRules;
+
+
+    // Passende Regel für Fach und
+    // Notensystem suchen.
+
+    const r = Array.isArray(list) &&
+
+      list.find(x =>
+
+        x?.scale === scale &&
+
+        x.subject === subject
+
+      );
+
+
+    return {
+
+      // Prozentuale Gewichtungen überprüfen
+
+      shares:
+
+        Array.isArray(r?.shares) &&
+
+        r.shares.length === types.length &&
+
+        r.shares.every(x =>
+
+          Number.isInteger(x) &&
+
+          x >= 0 &&
+
+          x <= 100
+
+        ) &&
+
+        r.shares.reduce(
+
+          (a, b) => a + b,
+
+          0
+
+        ) === 100
+
+          ? r.shares
+
+          : null,
+
+
+      // Individueller Fachfaktor
+
+      factor:
+
+        r?.factor > 0 &&
+
+        r.factor <= 100
+
+          ? Number(r.factor)
+
+          : 1,
+
+
+      // Persönliche Zielnote
+
+      goal:
+
+        Number.isFinite(r?.goal)
+
+          ? r.goal
+
+          : '',
+
+
+      // Gewünschte Nachkommastellen
+
+      digits:
+
+        [0, 1, 2].includes(r?.digits)
+
+          ? r.digits
+
+          : 2
+
+    };
+
+  }
+
+
+  // =========================================
+  // 2. FACHSCHNITT NACH REGELN BERECHNEN
+  // =========================================
+
+  function course(a, r) {
+
+    // Standardberechnung mit Einzelfaktoren
+
+    if (!r.shares) {
+
+      return mean(a);
+
+    }
+
+
+    let total = 0;
+
+    let used = 0;
+
+
+    // Jede Leistungsart einzeln auswerten
+
+    types.forEach((type, i) => {
+
+      const part = a.filter(
+
+        x => x.gType === type
+
+      );
+
+
+      // Nicht vorhandene oder ausgeschlossene
+      // Leistungsarten überspringen.
+
+      if (
+
+        !part.length ||
+
+        !r.shares[i]
+
+      ) {
+
+        return;
+
+      }
+
+
+      // Durchschnitt der Leistungsart
+      // mit dem Prozentanteil multiplizieren.
+
+      total += mean(part) * r.shares[i];
+
+      used += r.shares[i];
+
+    });
+
+
+    // Fehlende Leistungsarten anteilig
+    // auf die vorhandenen verteilen.
+
+    return used
+
+      ? total / used
+
+      : null;
+
+  }
+
+
+  // =========================================
+  // 3. ERWEITERTE ANALYSE
+  // =========================================
+
+  function analysis(a, f) {
+
+    const i = scales.indexOf(f.scale);
+
+    const [lo, hi] = limits[i];
+
+
+    // Höhere Werte bedeuten bei Punkten
+    // eine bessere Leistung.
+
+    const up = i >= 2;
+
+
+    // =====================================
+    // FACHSCHNITTE ERMITTELN
+    // =====================================
+
+    const entries = unique(
+
+      a.map(x => x.subject)
+
+    ).map(name => {
+
+      const r = rule(
+
+        f.scale,
+
+        name
+
+      );
+
+
+      return {
+
+        name,
+
+        r,
+
+        v: course(
+
+          a.filter(x =>
+
+            x.subject === name
+
+          ),
+
+          r
+
+        )
+
+      };
+
+    });
+
+
+    // Nur tatsächlich bewertete Fächer
+
+    const ok = entries.filter(
+
+      x => x.v !== null
+
+    );
+
+
+    // =====================================
+    // 4. GESAMTDURCHSCHNITT
+    // =====================================
+
+    const avg = weighted => {
+
+      let s = 0;
+
+      let w = 0;
+
+
+      for (const x of ok) {
+
+        const k = weighted
+
+          ? x.r.factor
+
+          : 1;
+
+
+        s += x.v * k;
+
+        w += k;
+
+      }
+
+
+      return w
+
+        ? number(s / w)
+
+        : '–';
+
+    };
+
+
+    // =====================================
+    // 5. ZIELERREICHUNG
+    // =====================================
+
+    const list = entries.map(({
+
+      name,
+
+      r,
+
+      v
+
+    }) => {
+
+      const shown = v === null
+
+        ? '–'
+
+        : v.toLocaleString(
+
+            'de-DE',
+
+            {
+
+              maximumFractionDigits: r.digits
+
+            }
+
+          );
+
+
+      // Überprüfen, ob die Zielnote erreicht ist
+
+      const goal =
+
+        r.goal === '' || v === null
+
+          ? ''
+
+          : ' · Ziel ' +
+
+            number(r.goal) +
+
+            (
+
+              (
+
+                up
+
+                  ? v >= r.goal - 1e-9
+
+                  : v <= r.goal + 1e-9
+
+              )
+
+                ? ' erreicht'
+
+                : ' noch offen'
+
+            );
+
+
+      return `
+
+        <p>
+
+          ${escape(name)}
+
+          ·
+
+          ${shown}
+
+          ·
+
+          Faktor ${r.factor}
+
+          ${goal}
+
+        </p>
+
+      `;
+
+    }).join('');
+
+
+    // =====================================
+    // 6. FACHÜBERSICHT
+    // =====================================
+
+    const top = `
+
+      <h3>
+
+        Fachschnitte nach Regeln
+
+      </h3>
+
+
+      ${list}
+
+
+      <p>
+
+        Alle Fächer gleich
+
+        ·
+
+        ${avg(false)}
+
+        <br>
+
+        Mit Fachfaktoren
+
+        ·
+
+        ${avg(true)}
+
+      </p>
+
+
+      <small>
+
+        Fächer ohne bewertete Leistung
+        bleiben außen vor.
+
+      </small>
+
+    `;
+
+
+    // Wenn kein einzelnes Fach ausgewählt
+    // wurde, nur die Gesamtübersicht anzeigen.
+
+    if (!f.subject) {
+
+      return top + `
+
+        <p>
+
+          Wähle oben ein Fach für Ziel,
+          Verlauf und Regeln.
+
+        </p>
+
+      `;
+
+    }
+
+
+    // =====================================
+    // 7. LEISTUNGSENTWICKLUNG
+    // =====================================
+
+    const r = rule(
+
+      f.scale,
+
+      f.subject
+
+    );
+
+
+    // Datierte Leistungen sortieren
+
+    const dates = a
+
+      .filter(x => x.date)
+
+      .reverse()
+
+      .sort((x, y) =>
+
+        x.date.localeCompare(y.date)
+
+      );
+
+
+    // Laufende Durchschnitte berechnen
+
+    const points = [];
+
+
+    let s = 0;
+
+    let w = 0;
+
+
+    for (const x of dates) {
+
+      s += x.value * x.gWeight;
+
+      w += x.gWeight;
+
+
+      points.push(
+
+        s / w
+
+      );
+
+    }
+
+
+    let chart =
+
+      'Für den Trend sind zwei datierte Leistungen erforderlich.';
+
+
+    // =====================================
+    // 8. LINIENDIAGRAMM
+    // =====================================
+
+    if (points.length >= 2) {
+
+      const delta =
+
+        (
+
+          points.at(-1) -
+
+          points[0]
+
+        ) *
+
+        (up ? 1 : -1);
+
+
+      // Verbesserung oder Verschlechterung
+
+      const trend =
+
+        Math.abs(delta) < 1e-9
+
+          ? 'Stabil'
+
+          : delta > 0
+
+            ? 'Verbessert'
+
+            : 'Verschlechtert';
+
+
+      // Koordinaten für SVG erzeugen
+
+      const xy = points.map((v, j) => {
+
+        const y =
+
+          (v - lo) /
+
+          (hi - lo);
+
+
+        return (
+
+          5 +
+
+          290 * j /
+
+          (points.length - 1)
+
+        ) +
+
+        ',' +
+
+        (
+
+          5 +
+
+          80 *
+
+          (up ? 1 - y : y)
+
+        );
+
+      });
+
+
+      // Diagramm darstellen
+
+      chart = `
+
+        <p>
+
+          <strong>
+
+            ${trend}
+
+          </strong>
+
+          ·
+
+          ${number(points[0])}
+
+          →
+
+          ${number(points.at(-1))}
+
+        </p>
+
+
+        <svg
+
+          viewBox="0 0 300 90"
+
+          width="100%"
+
+          role="img"
+
+          aria-label="Verlauf des Schnitts nach Einzelfaktoren"
+
+        >
+
+          <polyline
+
+            fill="none"
+
+            stroke="currentColor"
+
+            stroke-width="2"
+
+            points="${xy.join(' ')}"
+
+          />
+
+        </svg>
+
+
+        <small>
+
+          ${dateLabel(dates[0].date)}
+
+          bis
+
+          ${dateLabel(dates.at(-1).date)}
+
+          ·
+
+          Laufender Schnitt nach Einzelfaktoren,
+          bessere Werte oben.
+
+        </small>
+
+      `;
+
+    }
+
+
+    // =====================================
+    // 9. PERSÖNLICHE FACHREGELN
+    // =====================================
+
+    return top + chart + `
+
+      <details>
+
+        <summary>
+
+          Regeln und Ziel für
+
+          ${escape(f.subject)}
+
+        </summary>
+
+
+        <form id="gb-rules">
+
+
+          <small>
+
+            Gilt für dieses Fach und
+            Notensystem über alle Schuljahre.
+
+            Rundung nur für die Anzeige
+            des Fachwerts.
+
+          </small>
+
+
+          ${input(
+
+            'Zielwert (leer zum Entfernen)',
+
+            'goal',
+
+            r.goal,
+
+            'inputmode="decimal"'
+
+          )}
+
+
+          ${input(
+
+            'Fachfaktor',
+
+            'factor',
+
+            r.factor,
+
+            'type="number" min="0.01" max="100" step="0.01" required'
+
+          )}
+
+
+          ${taskSelect(
+
+            'Nachkommastellen',
+
+            'digits',
+
+            ['0', '1', '2'],
+
+            String(r.digits)
+
+          )}
+
+
+          <label class="check">
+
+            <input
+
+              type="checkbox"
+
+              name="active"
+
+              ${r.shares ? 'checked' : ''}
+
+            >
+
+            Prozentanteile verwenden
+
+          </label>
+
+
+          ${types.map((t, j) =>
+
+            input(
+
+              t + ' (%)',
+
+              'p' + j,
+
+              r.shares?.[j] ??
+
+              [60, 40, 0, 0, 0, 0][j],
+
+              'type="number" min="0" max="100" step="1" required'
+
+            )
+
+          ).join('')}
+
+
+          <small>
+
+            Summe 100 %.
+
+            Null schließt die Art aus.
+
+            Fehlende Arten werden
+            anteilig verteilt.
+
+            Innerhalb einer Art zählen
+            Einzelfaktoren.
+
+          </small>
+
+
+          ${submit('Regeln speichern')}
+
+
+          <output id="gb-msg"></output>
+
+
+        </form>
+
+      </details>
+
+    `;
+
+  }
+
+
+  // =========================================
+  // 10. FACHREGELN SPEICHERN
+  // =========================================
+
+  document.addEventListener('submit', ev => {
+
+    if (ev.target.id !== 'gb-rules') {
+
+      return;
+
+    }
+
+
+    ev.preventDefault();
+
+
+    const f = filters();
+
+
+    const v = Object.fromEntries(
+
+      new FormData(ev.target)
+
+    );
+
+
+    const [lo, hi] = limits[
+
+      scales.indexOf(f.scale)
+
+    ];
+
+
+    // =====================================
+    // ZIELNOTE EINLESEN
+    // =====================================
+
+    const goal = v.goal.trim() === ''
+
+      ? ''
+
+      : num(v.goal);
+
+
+    // Prozentwerte einlesen
+
+    const shares = types.map(
+
+      (_, j) => Number(v['p' + j])
+
+    );
+
+
+    // =====================================
+    // EINGABEN ÜBERPRÜFEN
+    // =====================================
+
+    if (
+
+      !f.subject ||
+
+      (
+
+        goal !== '' &&
+
+        !(goal >= lo && goal <= hi)
+
+      ) ||
+
+      (
+
+        v.active &&
+
+        shares.reduce(
+
+          (a, b) => a + b,
+
+          0
+
+        ) !== 100
+
+      )
+
+    ) {
+
+      $('gb-msg').textContent =
+
+        'Zielwert und Summe der Anteile (100 %) prüfen.';
+
+      return;
+
+    }
+
+
+    // =====================================
+    // PROFILSPEICHER VERWENDEN
+    // =====================================
+
+    if (save((_, p) => {
+
+      const list = p.gradeRules ??= [];
+
+
+      // Bisherige Regel ersetzen
+
+      p.gradeRules = list.filter(x =>
+
+        x?.scale !== f.scale ||
+
+        x.subject !== f.subject
+
+      );
+
+
+      // Neue Regel speichern
+
+      p.gradeRules.push({
+
+        scale: f.scale,
+
+        subject: f.subject,
+
+        goal,
+
+        shares: v.active ? shares : null,
+
+        factor: Number(v.factor),
+
+        digits: Number(v.digits)
+
+      });
+
+
+    }, 'Fachregeln gespeichert.')) {
+
+      // Auswertung unmittelbar aktualisieren
+
+      $('gb-report').innerHTML = report(f);
+
+    }
+
+  });
   function report(f) {
 
     const a = rows(f);
@@ -779,7 +1678,7 @@ const GradeBook = (() => {
 
       <h3>
 
-        Gewichteter Schnitt
+   Schnitt nach Einzelfaktoren
 
         ·
 
@@ -858,24 +1757,40 @@ const GradeBook = (() => {
 
       </details>
 
-
+      ${analysis(a, f)}
       <h3>Notensimulator</h3>
 
 
       <small>
 
-        Simulation für die Auswahl.
+               ${f.subject && rule(f.scale, f.subject).shares
+
+          ? 'Simulation nach Fachregeln. Alle neuen Leistungen haben dieselbe Art.'
+
+          : 'Simulation nach Einzelfaktoren. Für Fachregeln oben ein Fach wählen.'
+
+        }
 
         Keine verbindliche Zeugnisnote.
-
-        Für eine Fachprognose oben
-        ein Fach wählen.
-
       </small>
 
 
       <form id="gb-sim">
+        ${f.subject && rule(f.scale, f.subject).shares
 
+          ? taskSelect(
+
+              'Künftige Leistungsart',
+
+              'kind',
+
+              types
+
+            )
+
+          : ''
+
+        }
 
         ${input(
 
@@ -896,7 +1811,7 @@ const GradeBook = (() => {
 
           'target',
 
-          '',
+                  rule(f.scale, f.subject).goal,
 
           'inputmode="decimal" required'
 
@@ -1093,37 +2008,99 @@ const GradeBook = (() => {
     // BISHERIGE GEWICHTUNG
     // =====================================
 
-    const W = sum(a);
+      // =========================================
+    // STUDYPRO – ERWEITERTE NOTENSIMULATION
+    // =========================================
 
-    const S = mean(a) * W;
+    const r = rule(
+
+      f.scale,
+
+      f.subject
+
+    );
+
+
+    // Individuelle Fachregeln erkennen
+
+    const mode = f.subject && r.shares;
+
+
+    // Leistungsarten mit 0 Prozent erkennen
+
+    if (
+
+      mode &&
+
+      !r.shares[types.indexOf(v.kind)]
+
+    ) {
+
+      return 'Diese Leistungsart zählt mit 0 %. Bitte eine andere wählen.';
+
+    }
 
 
     // =====================================
-    // DURCHSCHNITT NACH EINER NEUEN NOTE
+    // ZUKÜNFTIGE LEISTUNG SIMULIEREN
     // =====================================
 
-    const next =
+    function forecast(value, count) {
 
-      (S + x * w) /
+      const future = {
 
-      (W + w);
+        value,
+
+        gType: v.kind,
+
+        gWeight: w * count
+
+      };
+
+
+      return course(
+
+        [...a, future],
+
+        mode ? r : {}
+
+      );
+
+    }
+
+
+    // Durchschnitt nach der nächsten Leistung
+
+    const next = forecast(x, 1);
+
+
+    // Grenzen der möglichen Entwicklung
+
+    const low = forecast(lo, n);
+
+    const high = forecast(hi, n);
+
+
+    if (!(high > low)) {
+
+      return 'Mit diesen Faktoren ist keine Prognose möglich.';
+
+    }
 
 
     // =====================================
-    // BENÖTIGTE ZUKÜNFTIGE LEISTUNG
+    // BENÖTIGTE ZUKÜNFTIGE NOTE
     // =====================================
 
     const need =
 
-      (
+      lo +
 
-        z * (W + n * w) -
+      (z - low) *
 
-        S
+      (hi - lo) /
 
-      ) /
-
-      (n * w);
+      (high - low);
 
 
     // Bei höheren Punktwerten ist
