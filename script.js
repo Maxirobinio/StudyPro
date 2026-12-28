@@ -1818,7 +1818,7 @@ function announce(message, kind = 'info') {
 
     kind === 'success' &&
 
-    /Level [0-9]+/.test(message) &&
+       /Level [0-9]+|Abzeichen:/.test(message) &&
 
     !matchMedia(
 
@@ -2131,7 +2131,19 @@ function save(
         round
 
       );
+      // =====================================
+      // STUDYPRO – ABZEICHEN AKTUALISIEREN
+      // =====================================
 
+      message += StudyBadges.update(
+
+        profile(draft),
+
+        activity,
+
+        round
+
+      );
     }
 
 
@@ -3011,6 +3023,7 @@ function dashboard() {
 
   return `
     ${SchoolCal.home()}
+        ${StudyBadges.view()}
         <details
 
       class="panel"
