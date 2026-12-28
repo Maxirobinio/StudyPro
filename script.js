@@ -2021,12 +2021,16 @@ function dailyPanel() {
 
   const { xp, days } = profile().progress;
 
-   const count = StudyXP.count(
+  // =========================================
+// PERSÖNLICHES TAGESZIEL
+// =========================================
 
-    days[today()]
+const dailyGoal = StudyGoals.daily();
 
-  );
 
+// Auch Lernaktivitäten ohne XP zählen
+
+const count = days[today()]?.actions.length || 0;
   return panel(`
 
     <div class="row between">
@@ -2045,6 +2049,25 @@ function dailyPanel() {
       ${count >= dailyGoal
              ? 'Tagesziel erreicht!'
         : count + ' von ' + dailyGoal + ' Lernaktivitäten'}
+        <small>
+
+  Diese Woche
+
+  ·
+
+  ${StudyGoals.report().week}
+
+  /
+
+  ${StudyGoals.settings(
+
+    profile().progress
+
+  ).week}
+
+  Aktivitäten
+
+</small>
     </strong>
     ${mascotPanel(count)}
         ${StudyXP.panelHTML()}
@@ -2873,7 +2896,7 @@ function dashboard() {
 
   const peak = Math.max(
 
-    dailyGoal,
+ StudyGoals.daily(),
 
     ...week.map(entry => entry.n)
 
@@ -3075,7 +3098,7 @@ const streak = series.current;
 
           ${action}
 
-          ${go('Fachziele', 'goals')}
+       ${go('Lernziele', 'goals')}
 
         </div>
 
@@ -18169,7 +18192,7 @@ function mascotName() {
 
 function mascotPanel(count) {
   if (profile().settings.hideMascot) return '';
-  const left = dailyGoal - count;
+const left = StudyGoals.daily() - count;
   const message = left <= 0 ? 'Geschafft! Zeit für eine kleine Pause.'
     : count === 0 ? 'Womit möchtest du heute starten?'
     : left === 1 ? 'Nur noch eine Aktivität bis zum Tagesziel!'
@@ -18230,7 +18253,7 @@ function exportProgress() {
 
     const reached =
 
-      StudyXP.count(days[date]) >= dailyGoal;
+     actions.length >= StudyGoals.limit(days[date]);
 
 
     // Tatsächlich vergebene Erfahrungspunkte
@@ -18417,6 +18440,7 @@ function goalsScreen() {
   const categories = [...subjectGroups.map(group => group[0]), 'Eigene Fächer'];
   return `<div class="stack">
     <div>${go('Zur Übersicht','home')}</div>
+    ${StudyGoals.view()}
     ${panel(`<h2>Meine Fachziele</h2>
      <p>
 
@@ -19696,7 +19720,7 @@ $('view').addEventListener('submit', e => {
 // Diese Unterseiten haben keinen eigenen Navigationspunkt.
 pages.settings = 'Allgemeine Einstellungen';
 screens.settings = settingsScreen;
-pages.goals = 'Fachziele';
+pages.goals = 'Lernziele';
 screens.goals = goalsScreen;
 window.addEventListener('hashchange', route);
 buildNavigation();
