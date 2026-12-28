@@ -418,9 +418,16 @@ h1 {
   border-radius: 12px;
 }
 
-.item:has(input[type="checkbox"]:checked) .check {
+/* =========================================
+   STUDYPRO – ERLEDIGTE AUFGABEN
+   ========================================= */
+
+.item .check:has(> input:checked) {
+
   color: var(--muted);
+
   text-decoration: line-through;
+
 }
 
 .pill {
