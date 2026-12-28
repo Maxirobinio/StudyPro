@@ -10123,6 +10123,1320 @@ function qInputs(q) {
 
 }
 // =========================================
+// STUDYPRO – PROFESSIONELLER PRÜFUNGSMODUS
+// SCHRITT 21.2
+// =========================================
+
+// =========================================
+// 1. ANTWORTEN ÜBERPRÜFEN
+// =========================================
+
+function qCorrect(q, a) {
+
+  // Leere und unvollständige Antworten
+
+  if (
+
+    !a.length ||
+
+    a.some(x => !x.trim())
+
+  ) {
+
+    return false;
+
+  }
+
+  // Numerische Antworten
+
+  if (q.qType === 'num') {
+
+    return (
+
+      qNumber(a[0]) ===
+
+      qNumber(q.options[0])
+
+    );
+
+  }
+
+  // Freitext und Lückentext
+
+  if (
+
+    [
+
+      'free',
+
+      'gap'
+
+    ].includes(q.qType)
+
+  ) {
+
+    return q.options.some(
+
+      x => qNorm(x) === qNorm(a[0])
+
+    );
+
+  }
+
+  // Zuordnung und Reihenfolge
+
+  if (
+
+    [
+
+      'pair',
+
+      'order'
+
+    ].includes(q.qType)
+
+  ) {
+
+    return (
+
+      a.length === q.options.length &&
+
+      a.every(
+
+        (v, i) => Number(v) === i
+
+      )
+
+    );
+
+  }
+
+  // Single Choice, Multiple Choice,
+  // Wahr oder falsch und Bildfragen
+
+  return (
+
+    a.length === q.qKeys.length &&
+
+    a.every(
+
+      x => q.qKeys.includes(Number(x))
+
+    )
+
+  );
+
+}
+// =========================================
+// 2. AUSGEWÄHLTEN QUIZMODUS STARTEN
+// =========================================
+
+function startSelectedQuiz(fields) {
+
+  const mode = fields.get('mode');
+
+  // Normaler Lernmodus
+
+  if (fields.get('run') !== 'exam') {
+
+    return startQuiz(mode);
+
+  }
+
+  // =====================================
+  // ZEITLIMIT AUSLESEN
+  // =====================================
+
+  const minutes = Number(
+
+    fields.get('minutes')
+
+  );
+
+  // Notenschlüssel auslesen
+
+  const raw = fields.get(
+
+    'limits'
+
+  ).trim();
+
+  const limits = raw
+
+    ? raw.split(/\s+/).map(Number)
+
+    : [];
+
+  // =====================================
+  // ZEITLIMIT VALIDIEREN
+  // =====================================
+
+  if (
+
+    !Number.isInteger(minutes) ||
+
+    minutes < 0 ||
+
+    minutes > 240
+
+  ) {
+
+    return announce(
+
+      'Bitte 0 bis 240 ganze Minuten eingeben.'
+
+    );
+
+  }
+
+  // =====================================
+  // NOTENSCHLÜSSEL VALIDIEREN
+  // =====================================
+
+  if (
+
+    raw &&
+
+    (
+
+      limits.length !== 5 ||
+
+      limits.some(
+
+        (n, i) =>
+
+          !Number.isInteger(n) ||
+
+          n < 1 ||
+
+          n > 100 ||
+
+          (
+
+            i &&
+
+            n >= limits[i - 1]
+
+          )
+
+      )
+
+    )
+
+  ) {
+
+    return announce(
+
+      'Fünf fallende Prozentgrenzen eingeben, z. B. 92 81 67 50 30.'
+
+    );
+
+  }
+
+  // =====================================
+  // SPEICHERSTATUS ÜBERPRÜFEN
+  // =====================================
+
+  if (lastSnapshot === undefined) {
+
+    return announce(
+
+      'Speichern ist gesperrt.'
+
+    );
+
+  }
+
+  // Laufende Bildverarbeitung berücksichtigen
+
+  if ($('q-file')?.disabled) {
+
+    return announce(
+
+      'Bild wird noch geladen.'
+
+    );
+
+  }
+
+  // Ungespeicherte Eingaben schützen
+
+  const form = $('entry-form');
+
+  if (
+
+    (
+
+      edit ||
+
+      form.dataset.dirty
+
+    ) &&
+
+    !confirm(
+
+      'Ungespeicherte Eingaben im Frageneditor verwerfen?'
+
+    )
+
+  ) {
+
+    return;
+
+  }
+
+  // =====================================
+  // PRÜFUNG STARTEN
+  // =====================================
+
+  startQuiz(
+
+    mode,
+
+    null,
+
+    {
+
+      minutes,
+
+      limits
+
+    }
+
+  );
+
+}
+
+// =========================================
+// 3. PRÜFUNGSSTATUS ERMITTELN
+// =========================================
+
+function examRunning() {
+
+  return quiz?.exam && !quiz.finished;
+
+}
+// =========================================
+// 4. PRÜFUNGS-COUNTDOWN
+// =========================================
+
+function examTick(z) {
+
+  // Veraltete Prüfungen ignorieren
+
+  if (
+
+    quiz !== z ||
+
+    z.finished ||
+
+    z.exam.result
+
+  ) {
+
+    return;
+
+  }
+
+  const end = z.exam.end;
+
+  // =====================================
+  // AUTOMATISCHE ABGABE
+  // =====================================
+
+  if (
+
+    end &&
+
+    Date.now() >= end
+
+  ) {
+
+    return submitExam(true);
+
+  }
+
+  const clock = $('exam-clock');
+
+  // Nutzer befindet sich gerade
+  // in einem anderen Lernbereich
+
+  if (!clock) return;
+
+  // Restzeit in Sekunden berechnen
+
+  const s = Math.max(
+
+    0,
+
+    Math.ceil(
+
+      (end - Date.now()) / 1000
+
+    )
+
+  );
+
+  // Countdown anzeigen
+
+  clock.textContent = end
+
+    ? 'Restzeit ' +
+
+      Math.floor(s / 60) +
+
+      ':' +
+
+      String(s % 60).padStart(2, '0')
+
+    : 'Ohne Zeitlimit';
+
+}
+
+// =========================================
+// 5. BEANTWORTETE FRAGEN ZÄHLEN
+// =========================================
+
+function examCount(x) {
+
+  return x.answers.filter(
+
+    a =>
+
+      a.length &&
+
+      a.every(
+
+        v => v.trim()
+
+      )
+
+  ).length;
+
+}
+// =========================================
+// 6. PRÜFUNGSFORTSCHRITT AKTUALISIEREN
+// =========================================
+
+function examStatus() {
+
+  const x = quiz.exam;
+
+  const n = examCount(x);
+
+  // Fortschrittsbalken aktualisieren
+
+  $('exam-progress').value = n;
+
+  // Zusammenfassung der Fragen
+
+  $('exam-info').textContent =
+
+    n +
+
+    ' beantwortet · ' +
+
+    (x.answers.length - n) +
+
+    ' offen · ' +
+
+    x.flags.size +
+
+    ' markiert';
+
+  // =====================================
+  // FRAGENÜBERSICHT ERSTELLEN
+  // =====================================
+
+  $('exam-nav').innerHTML =
+
+    x.answers.map(
+
+      (a, i) => {
+
+        const done =
+
+          a.length &&
+
+          a.every(
+
+            v => v.trim()
+
+          );
+
+        return button(
+
+          (i + 1) +
+
+          (
+
+            done
+
+              ? ' ✓'
+
+              : ' ○'
+
+          ) +
+
+          (
+
+            x.flags.has(i)
+
+              ? ' ★'
+
+              : ''
+
+          ),
+
+          `data-jump="${i}"
+
+           aria-current="${
+
+             i === quiz.index
+
+               ? 'step'
+
+               : 'false'
+
+           }"`
+
+        );
+
+      }
+
+    ).join('');
+
+}
+// =========================================
+// 7. PRÜFUNG DARSTELLEN
+// =========================================
+
+function showExam() {
+
+  const z = quiz;
+
+  const x = z.exam;
+
+  const i = z.index;
+
+  const q = z.questions[i];
+
+  const box = $('exam-box');
+
+  // =====================================
+  // SPEICHERFEHLER NACH DER ABGABE
+  // =====================================
+
+  if (x.result) {
+
+    box.innerHTML = `
+
+      <h2>
+
+        Abgegeben, noch nicht gespeichert
+
+      </h2>
+
+      <p>
+
+        ${z.points} / ${z.max} Punkte.
+
+        Bitte Speicherhinweis beachten.
+
+      </p>
+
+      ${button(
+
+        'Speichern erneut versuchen',
+
+        'id="exam-retry"'
+
+      )}
+
+    `;
+
+    $('exam-retry').onclick = () =>
+
+      submitExam(false);
+
+    return;
+
+  }
+
+  // =====================================
+  // HAUPTANSICHT DER PRÜFUNG
+  // =====================================
+
+  box.innerHTML = `
+
+    <h2>
+
+      Prüfung · ${escape(
+
+        q.qTitle || z.title
+
+      )}
+
+    </h2>
+
+    <strong
+
+      id="exam-clock"
+
+      role="timer"
+
+    ></strong>
+
+    <small id="exam-info"></small>
+
+    <progress
+
+      id="exam-progress"
+
+      max="${z.questions.length}"
+
+    ></progress>
+
+    <div
+
+      class="row"
+
+      id="exam-nav"
+
+      aria-label="Fragenübersicht"
+
+    ></div>
+
+    <small>
+
+      ○ offen · ✓ beantwortet · ★ markiert
+
+    </small>
+
+    <h3 tabindex="-1">
+
+      ${i + 1}. ${escape(q.question)}
+
+    </h3>
+
+    <small>
+
+      ${escape(qTypes()[q.qType])}
+
+      ·
+
+      ${q.qPoints} P.
+
+    </small>
+
+    ${q.qPic
+
+      ? `<img
+
+           class="note-photo"
+
+           alt="${escape(q.qAlt)}"
+
+           src="${notePhoto(q.qPic)}"
+
+         >`
+
+      : ''
+
+    }
+
+    <form
+
+      id="exam-answer"
+
+      class="stack"
+
+      novalidate
+
+    >
+
+      ${qInputs(q)}
+
+    </form>
+
+    <div class="row">
+
+      ${button(
+
+        'Zurück',
+
+        'data-step="-1" ' +
+
+        (i ? '' : 'disabled')
+
+      )}
+
+      ${button(
+
+        x.flags.has(i)
+
+          ? 'Markierung entfernen'
+
+          : 'Markieren',
+
+        'id="exam-mark"'
+
+      )}
+
+      ${button(
+
+        'Antwort löschen',
+
+        'id="exam-clear"'
+
+      )}
+
+      ${button(
+
+        i + 1 === z.questions.length
+
+          ? 'Zur ersten Frage'
+
+          : 'Weiter / überspringen',
+
+        'data-step="1"'
+
+      )}
+
+    </div>
+
+    ${button(
+
+      'Prüfung abgeben',
+
+      'id="exam-finish"',
+
+      'secondary'
+
+    )}
+
+  `;
+    // =====================================
+  // 8. BISHERIGE ANTWORTEN WIEDERHERSTELLEN
+  // =====================================
+
+  const f = $('exam-answer');
+
+  f.querySelectorAll(
+
+    '[name=reply]'
+
+  ).forEach(
+
+    (el, j) => {
+
+      // Auswahlfragen und Multiple Choice
+
+      if (
+
+        [
+
+          'radio',
+
+          'checkbox'
+
+        ].includes(el.type)
+
+      ) {
+
+        el.checked =
+
+          x.answers[i].includes(el.value);
+
+      } else {
+
+        // Freitext, Zahlen, Reihenfolge
+        // und Zuordnungsaufgaben
+
+        el.value =
+
+          x.answers[i][j] ?? '';
+
+      }
+
+    }
+
+  );
+
+  // =====================================
+  // 9. ANTWORTEN AUTOMATISCH MERKEN
+  // =====================================
+
+  f.oninput = () => {
+
+    // Keine Änderungen nach dem Zeitablauf
+
+    if (
+
+      x.end &&
+
+      Date.now() >= x.end
+
+    ) {
+
+      return submitExam(true);
+
+    }
+
+    x.answers[i] = new FormData(
+
+      f
+
+    ).getAll('reply');
+
+    // Übersicht aktualisieren
+
+    examStatus();
+
+  };
+
+  // Ungewolltes Absenden mit Enter verhindern
+
+  f.onsubmit = e => {
+
+    e.preventDefault();
+
+  };
+    // =====================================
+  // 10. PRÜFUNGSBUTTONS VERARBEITEN
+  // =====================================
+
+  box.onclick = e => {
+
+    const b = e.target.closest('button');
+
+    if (
+
+      !b ||
+
+      z !== quiz ||
+
+      z.finished ||
+
+      x.result
+
+    ) {
+
+      return;
+
+    }
+
+    // Abgelaufene Prüfung abschließen
+
+    if (
+
+      x.end &&
+
+      Date.now() >= x.end
+
+    ) {
+
+      return submitExam(true);
+
+    }
+
+    // ===================================
+    // MANUELLE ABGABE
+    // ===================================
+
+    if (b.id === 'exam-finish') {
+
+      const open =
+
+        x.answers.length - examCount(x);
+
+      if (confirm(
+
+        open +
+
+        ' Fragen offen, ' +
+
+        x.flags.size +
+
+        ' markiert. Jetzt endgültig abgeben?'
+
+      )) {
+
+        submitExam(
+
+          Boolean(
+
+            x.end &&
+
+            Date.now() >= x.end
+
+          )
+
+        );
+
+      }
+
+      return;
+
+    }
+
+    // ===================================
+    // FRAGE MARKIEREN
+    // ===================================
+
+    if (b.id === 'exam-mark') {
+
+      if (x.flags.has(i)) {
+
+        x.flags.delete(i);
+
+      } else {
+
+        x.flags.add(i);
+
+      }
+
+    }
+
+    // ===================================
+    // ANTWORT LÖSCHEN
+    // ===================================
+
+    else if (b.id === 'exam-clear') {
+
+      x.answers[i] = [];
+
+    }
+
+    // ===================================
+    // DIREKT ZU EINER FRAGE SPRINGEN
+    // ===================================
+
+    else if (
+
+      b.dataset.jump !== undefined
+
+    ) {
+
+      z.index = Number(
+
+        b.dataset.jump
+
+      );
+
+    }
+
+    // ===================================
+    // VORHERIGE ODER NÄCHSTE FRAGE
+    // ===================================
+
+    else if (b.dataset.step) {
+
+      z.index = (
+
+        i + Number(b.dataset.step)
+
+      ) % z.questions.length;
+
+    } else {
+
+      return;
+
+    }
+
+    // Ansicht aktualisieren
+
+    showExam();
+
+    box.querySelector('h3')?.focus();
+
+  };
+
+  // Erste Anzeige aktualisieren
+
+  examStatus();
+
+  examTick(z);
+
+}
+// =========================================
+// 11. PRÜFUNG ENDGÜLTIG ABGEBEN
+// =========================================
+
+function submitExam(expired) {
+
+  if (!examRunning()) return;
+
+  const z = quiz;
+
+  const x = z.exam;
+
+  // Countdown beenden
+
+  clearInterval(x.timer);
+
+  // =====================================
+  // DOPPELTE AUSWERTUNG VERHINDERN
+  // =====================================
+
+  if (!x.result) {
+
+    // Alle Fragen auswerten
+
+    for (const [i, q] of z.questions.entries()) {
+
+      q.ok = qCorrect(
+
+        q,
+
+        x.answers[i]
+
+      );
+
+      if (q.ok) {
+
+        z.score++;
+
+        z.points += q.qPoints;
+
+      }
+
+    }
+
+    // ===================================
+    // PROZENTZAHL BERECHNEN
+    // ===================================
+
+    const percent =
+
+      100 * z.points / z.max;
+
+    // ===================================
+    // INDIVIDUELLEN NOTENSCHLÜSSEL
+    // ANWENDEN
+    // ===================================
+
+    const grade = x.limits.length
+
+      ? 1 + x.limits.filter(
+
+          n => percent < n
+
+        ).length
+
+      : null;
+
+    // ===================================
+    // PRÜFUNGSERGEBNIS ERSTELLEN
+    // ===================================
+
+    x.result = {
+
+      id: id(),
+
+      title: z.title,
+
+      date: today(),
+
+      score: z.score,
+
+      total: z.questions.length,
+
+      qEarned: z.points,
+
+      qMax: z.max,
+
+      exam: true,
+
+      grade,
+
+      expired,
+
+      seconds: Math.floor(
+
+        (
+
+          Math.min(
+
+            Date.now(),
+
+            x.end || Date.now()
+
+          ) - x.start
+
+        ) / 1000
+
+      )
+
+    };
+
+  }
+
+  const r = x.result;
+
+  // =====================================
+  // ERGEBNIS UND XP SPEICHERN
+  // =====================================
+
+  if (save(
+
+    (_, p) =>
+
+      p.data.results.unshift(r),
+
+    expired
+
+      ? 'Zeit abgelaufen. Prüfung gespeichert.'
+
+      : 'Prüfung gespeichert.',
+
+    'quiz:' + r.id
+
+  )) {
+
+    z.finished = true;
+
+  }
+
+  // Oberfläche nur im Quizbereich aktualisieren
+
+  if (page === 'quiz') {
+
+    render();
+
+  }
+
+}
+// =========================================
+// 12. DETAILLIERTE PRÜFUNGSAUSWERTUNG
+// =========================================
+
+function examSummary(z) {
+
+  const x = z.exam;
+
+  const r = x.result;
+
+  return `
+
+    <div class="stack">
+
+      <strong>
+
+        ${r.expired
+
+          ? 'Zeit abgelaufen'
+
+          : 'Prüfung abgegeben'}
+
+        ·
+
+        ${r.seconds} s
+
+        ${r.grade
+
+          ? ' · Note ' + r.grade
+
+          : ''}
+
+      </strong>
+
+      <p>
+
+        ${x.answers.length - examCount(x)}
+
+        offen
+
+        ·
+
+        ${x.flags.size}
+
+        markiert
+
+      </p>
+
+      ${z.questions.map(
+
+        (q, i) => {
+
+          const a = x.answers[i];
+
+          // =================================
+          // EIGENE ANTWORT LESBAR AUFBEREITEN
+          // =================================
+
+          const answer = a.map(
+
+            (v, j) => {
+
+              if (!v.trim()) {
+
+                return '–';
+
+              }
+
+              // Freitext und Zahlen
+
+              if (
+
+                [
+
+                  'free',
+
+                  'gap',
+
+                  'num'
+
+                ].includes(q.qType)
+
+              ) {
+
+                return v;
+
+              }
+
+              // Zuordnungsaufgaben
+
+              if (q.qType === 'pair') {
+
+                return (
+
+                  q.options[j].split('|')[0] +
+
+                  ' → ' +
+
+                  q.options[Number(v)].split('|')[1]
+
+                );
+
+              }
+
+              // Auswahlfragen
+
+              return q.options[Number(v)];
+
+            }
+
+          ).join(' · ');
+
+          // =================================
+          // EINZELNE FRAGE DARSTELLEN
+          // =================================
+
+          return `
+
+            <details>
+
+              <summary>
+
+                ${i + 1}.
+
+                ${x.flags.has(i)
+
+                  ? '★ '
+
+                  : ''}
+
+                ${escape(q.question)}
+
+                ·
+
+                ${q.ok ? q.qPoints : 0}
+
+                /
+
+                ${q.qPoints} P.
+
+              </summary>
+
+              <p>
+
+                Deine Antwort ·
+
+                ${escape(
+
+                  answer || 'Keine'
+
+                )}
+
+              </p>
+
+              <p>
+
+                Lösung ·
+
+                ${escape(qSolution(q))}
+
+              </p>
+
+              <p>
+
+                ${escape(q.qWhy)}
+
+              </p>
+
+            </details>
+
+          `;
+
+        }
+
+      ).join('')}
+
+    </div>
+
+  `;
+
+}
+// =========================================
+// 13. WARNUNG BEIM VERLASSEN DER PRÜFUNG
+// =========================================
+
+window.addEventListener(
+
+  'beforeunload',
+
+  e => {
+
+    if (examRunning()) {
+
+      e.preventDefault();
+
+      e.returnValue = '';
+
+    }
+
+  }
+
+);
+
+// =========================================
+// 14. ZEIT NACH TABWECHSEL ÜBERPRÜFEN
+// =========================================
+
+document.addEventListener(
+
+  'visibilitychange',
+
+  () => {
+
+    if (
+
+      !document.hidden &&
+
+      examRunning()
+
+    ) {
+
+      examTick(quiz);
+
+    }
+
+  }
+
+);
+
+// =========================================
 // 9. QUIZANSICHT
 // =========================================
 
@@ -10174,7 +11488,13 @@ function quizStage() {
         )} %
 
       </p>
+      ${z.exam
 
+        ? examSummary(z)
+
+        : ''
+
+      }
       ${missed.length
 
         ? `
@@ -10422,82 +11742,11 @@ $('view').addEventListener('submit', e => {
   // NUMERISCHE ANTWORT
   // =====================================
 
-  if (q.qType === 'num') {
+   // =========================================
+  // GEMEINSAME ANTWORTAUSWERTUNG
+  // =========================================
 
-    q.ok =
-
-      qNumber(a[0]) ===
-
-      qNumber(q.options[0]);
-
-  }
-
-  // =====================================
-  // FREITEXT UND LÜCKENTEXT
-  // =====================================
-
-  else if (
-
-    [
-
-      'free',
-
-      'gap'
-
-    ].includes(q.qType)
-
-  ) {
-
-    q.ok = q.options.some(
-
-      x => qNorm(x) === qNorm(a[0])
-
-    );
-
-  }
-
-  // =====================================
-  // ZUORDNUNG UND REIHENFOLGE
-  // =====================================
-
-  else if (
-
-    [
-
-      'pair',
-
-      'order'
-
-    ].includes(q.qType)
-
-  ) {
-
-    q.ok = a.every(
-
-      (v, i) => Number(v) === i
-
-    );
-
-  }
-
-  // =====================================
-  // AUSWAHLFRAGEN
-  // =====================================
-
-  else {
-
-    q.ok =
-
-      a.length === q.qKeys.length &&
-
-      a.every(
-
-        x => q.qKeys.includes(Number(x))
-
-      );
-
-  }
-
+  q.ok = qCorrect(q, a);
   // Antwort merken
 
   quiz.answer = a;
@@ -10525,8 +11774,11 @@ $('view').addEventListener('submit', e => {
 // 11. QUIZ STARTEN
 // =========================================
 
-function startQuiz(mode, retry) {
+function startQuiz(mode, retry, config) {
 
+  // Keine zweite Prüfung gleichzeitig starten
+
+  if (examRunning()) return;
   // Individuelles Quiz erkennen
 
   const group = mode.startsWith('set:')
@@ -10680,7 +11932,69 @@ function startQuiz(mode, retry) {
     )
 
   };
+  // =========================================
+  // STUDYPRO – PRÜFUNG INITIALISIEREN
+  // =========================================
 
+  if (config) {
+
+    const z = quiz;
+
+    const start = Date.now();
+
+    z.exam = {
+
+      // Übergebene Prüfungseinstellungen
+
+      ...config,
+
+      // Prüfungsbeginn
+
+      start,
+
+      // Absoluter Abgabezeitpunkt
+
+      end: config.minutes
+
+        ? start + config.minutes * 60000
+
+        : 0,
+
+      // Für jede Frage eine eigene Antwortliste
+
+      answers: questions.map(
+
+        () => []
+
+      ),
+
+      // Markierte Fragen
+
+      flags: new Set()
+
+    };
+
+    // Countdown nur bei aktivem Zeitlimit
+
+    if (z.exam.end) {
+
+      z.exam.timer = setInterval(
+
+        () => examTick(z),
+
+        250
+
+      );
+
+    }
+
+    // Prüfungsansicht öffnen
+
+    render();
+
+    return;
+
+  }
   updateQuiz('input,select');
 
 }
@@ -10719,7 +12033,19 @@ $('view').addEventListener('click', e => {
 // =========================================
 
 function quizScreen() {
+  // =========================================
+  // LAUFENDE PRÜFUNG ANZEIGEN
+  // =========================================
 
+  if (examRunning()) {
+
+    return panel(
+
+      '<div id="exam-box" class="stack"></div>'
+
+    );
+
+  }
   const q = editable('quizzes');
 
   const own = data().quizzes;
@@ -10847,7 +12173,85 @@ function quizScreen() {
             Fragen mischen
 
           </label>
+          <label>
 
+            Modus
+
+            <select name="run">
+
+              <option value="learn">
+
+                Lernen
+
+              </option>
+
+              <option value="exam">
+
+                Prüfung
+
+              </option>
+
+            </select>
+
+          </label>
+
+          <fieldset id="exam-settings" disabled>
+
+            <legend>
+
+              Prüfung
+
+            </legend>
+
+            <label>
+
+              Minuten (0 = unbegrenzt)
+
+              <input
+
+                name="minutes"
+
+                type="number"
+
+                min="0"
+
+                max="240"
+
+                value="0"
+
+                required
+
+              >
+
+            </label>
+
+            <label>
+
+              Prozentgrenzen für Noten 1 bis 5
+              (leer = keine Note)
+
+              <input
+
+                name="limits"
+
+                placeholder="92 81 67 50 30"
+
+              >
+
+            </label>
+
+            <small>
+
+              Offene Fragen zählen 0 Punkte.
+
+              Die Zeit läuft beim Seitenwechsel weiter.
+
+              Neuladen und Profilwechsel beenden
+              den offenen Versuch.
+
+            </small>
+
+          </fieldset>
           ${submit('Quiz starten')}
 
         </form>
@@ -11018,7 +12422,25 @@ function qHistory() {
               : ''
 
           }
+          ${r.exam
 
+            ? ' · Prüfung' +
+
+              (
+
+                r.grade
+
+                  ? ' · Note ' +
+
+                    escape(r.grade)
+
+                  : ''
+
+              )
+
+            : ''
+
+          }
         </div>
 
       `
@@ -12977,6 +14399,9 @@ function profilesScreen() {
 }
 
 function resetProfileView() {
+    // Laufenden Prüfungs-Timer beenden
+
+  clearInterval(quiz?.exam?.timer);
   edit = null;
     selectedDeck = cardQuery = '';
   search = subjectFilter = sourceId = '';
@@ -13214,7 +14639,52 @@ function render() {
 
   if (page === 'quiz') {
 
-    initQEditor();
+      // =========================================
+    // STUDYPRO – PRÜFUNGSANSICHT INITIALISIEREN
+    // =========================================
+
+    if (examRunning()) {
+
+      // Laufende Prüfung anzeigen
+
+      showExam();
+
+    } else {
+
+      // Normalen Frageneditor initialisieren
+
+      initQEditor();
+
+      const f = $('entry-form');
+
+      // Ungespeicherte Eingaben erkennen
+
+      f.oninput = () => {
+
+        f.dataset.dirty = '1';
+
+      };
+
+      // Modus-Auswahl ermitteln
+
+      const run =
+
+        $('quiz-form').elements.run;
+
+      // Prüfungseinstellungen nur im
+      // Prüfungsmodus anzeigen
+
+      run.onchange = () => {
+
+        $('exam-settings').disabled =
+
+          run.value !== 'exam';
+
+      };
+
+      run.onchange();
+
+    }
 
   }
     // =========================================
@@ -13871,7 +15341,7 @@ $('view').addEventListener('submit', event => {
       saveEntry(form.dataset.type, Object.fromEntries(fields));
       break;
     case 'quiz-form':
-      startQuiz(fields.get('mode'));
+        startSelectedQuiz(fields);
       break;
     case 'assistant-form': {
       const question = text(fields.get('question'), 600);
