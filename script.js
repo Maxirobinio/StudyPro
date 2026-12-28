@@ -2884,21 +2884,13 @@ function dashboard() {
   // AKTUELLE LERNSERIE
   // =========================================
 
-  let streak = 0;
+// =========================================
+// ZENTRALE LERNSERIENBERECHNUNG
+// =========================================
 
+const series = StudyStreaks.calc(days);
 
-  // Falls heute noch keine Aktivität
-  // stattgefunden hat, gestern beginnen.
-
-  const start = week[6].n ? 0 : 1;
-
-
-  while (activity(start + streak).n) {
-
-    streak++;
-
-  }
-
+const streak = series.current;
 
   // =========================================
   // PERSONALISIERTE ÜBERSICHTSKARTEN
@@ -3024,6 +3016,7 @@ function dashboard() {
   return `
     ${SchoolCal.home()}
         ${StudyBadges.view()}
+        ${StudyStreaks.view(series)}
         <details
 
       class="panel"
