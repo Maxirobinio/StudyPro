@@ -508,34 +508,17 @@ const StudyStats = (() => {
     // AKTUELLE LERNSERIE
     // =====================================
 
-    let streak = 0;
+    // =========================================
+// GEMEINSAME LERNSERIENBERECHNUNG
+// =========================================
 
-    let day = now;
+const streak = StudyStreaks.calc(
 
+  p.progress.days,
 
-    const active = d =>
+  now
 
-      p.progress.days[d]?.actions.length;
-
-
-    // Wenn heute noch keine Aktivität
-    // vorhanden ist, gestern beginnen.
-
-    if (!active(day)) {
-
-      day = taskDay(day, -1);
-
-    }
-
-
-    while (active(day)) {
-
-      streak++;
-
-      day = taskDay(day, -1);
-
-    }
-
+).current;
 
     // =====================================
     // FORTSCHRITTSBALKEN
