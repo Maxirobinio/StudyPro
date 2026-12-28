@@ -3015,7 +3015,6 @@ const streak = series.current;
 
   return `
     ${SchoolCal.home()}
-        ${StudyBadges.view()}
         ${StudyStreaks.view(series)}
         <details
 
@@ -15908,6 +15907,7 @@ $('view').addEventListener('click', event => {
 });
 function profilesScreen() {
   return `<div class="columns">
+      ${StudyBadges.view()}
     ${panel(`<h2>Meine Profile</h2>
       <div>${go('Allgemeine Einstellungen', 'settings')}</div>
       <p class="muted">Design, Lernbereiche und Maskottchen für das aktive Profil.</p>
