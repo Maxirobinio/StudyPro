@@ -1106,7 +1106,7 @@ const SchoolCal = (() => {
 
       }
 
-
+      ${StudyPlan.view()}
       <div id="cal-editor"></div>
 
 
