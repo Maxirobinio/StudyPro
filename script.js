@@ -432,11 +432,23 @@ function cleanEntry(type, value) {
         }
 
         : null;
-    case 'grades': {
-      const grade = typeof value.value === 'number' ? value.value : Number(text(value.value).replace(',', '.'));
-      return text(value.subject) && Number.isFinite(grade) && grade >= 1 && grade <= 6
-        ? { id: key, subject, work: text(value.work, 150) || 'Leistung', value: grade } : null;
-    }
+    // =========================================
+    // STUDYPRO – ERWEITERTE NOTEN VALIDIEREN
+    // =========================================
+
+    case 'grades':
+
+      return GradeBook.clean(
+
+        value,
+
+        key,
+
+        subject,
+
+        date
+
+      );
       // =========================================
     // ERWEITERTE QUIZFRAGEN VALIDIEREN
     // =========================================
@@ -2568,21 +2580,11 @@ function dashboard() {
   // TATSÄCHLICHEN NOTENDURCHSCHNITT BERECHNEN
   // =========================================
 
-  const average = grades.length
+   // =========================================
+  // STUDYPRO – GEWICHTETER NOTENDURCHSCHNITT
+  // =========================================
 
-    ? number(
-
-        grades.reduce(
-
-          (sum, grade) => sum + grade.value,
-
-          0
-
-        ) / grades.length
-
-      )
-
-    : '–';
+  const average = GradeBook.summary(grades);
 
 
   // =========================================
@@ -2894,7 +2896,7 @@ function dashboard() {
     [
       'grades',
       average,
-      'Notenschnitt · ungewichtet (' +
+         'Gewichteter Schnitt (' +
         grades.length + ')'
     ]
 
@@ -10226,26 +10228,14 @@ $('view').addEventListener('click', e => {
 
 });
 
-function gradesScreen() {
-  const grade = editable('grades');
-  const grades = data().grades;
-  const mean = entries => number(entries.reduce((sum, item) => sum + item.value, 0) / entries.length);
+// =========================================
+// STUDYPRO – PROFESSIONELLE NOTENVERWALTUNG
+// =========================================
 
-  return `<div class="columns">
-    ${entryForm('grades', 'Note eintragen',
-      input('Fach', 'subject', grade.subject, 'required maxlength="100"') +
-      input('Leistung', 'work', grade.work, 'maxlength="150"') +
-      input('Note von 1 bis 6', 'value', grade.value === undefined ? '' : String(grade.value).replace('.', ','), 'required inputmode="decimal"'),
-      'Note speichern')}
-    ${panel(`<h2>Deine Noten</h2>${grades.length ? `
-      <p><strong>Durchschnitt ${mean(grades)}</strong> <small>ungewichtet</small></p>
-      <div class="row">${subjects(grades).map(subject => pill(subject + ' ' + mean(grades.filter(item => item.subject === subject)))).join('')}</div>
-      ${grades.map(item => `<article class="item row between">
-        <div><h3>${escape(item.subject)} · ${number(item.value)}</h3><small>${escape(item.work)}</small></div>
-        ${controls('grades', item)}
-      </article>`).join('')}
-    ` : empty('Noch keine Noten eingetragen.')}`)}
-  </div>`;
+function gradesScreen() {
+
+  return GradeBook.screen();
+
 }
 
 const examples = [
@@ -16452,7 +16442,9 @@ function saveEntry(type, values) {
     id: previous.id || id()
   });
   if (!item) {
-    const message = type === 'grades' ? 'Gib ein Fach und eine Note zwischen 1 und 6 ein.'
+    const message = type === 'grades'
+
+      ? 'Bitte Fach, Skala, Note, Datum und Gewicht prüfen.'
             : type === 'quizzes'
 
         ? 'Prüfe Fragetyp, Antworten und richtige Nummern.'
@@ -18945,15 +18937,11 @@ function schoolDetail(f) {
 
   const grades = schoolRows(f, 'grades');
 
-  const mean = grades.length
-    ? number(
-        grades.reduce(
-          (n, r) => n + r.value,
-          0
-        ) / grades.length
-      )
-    : '–';
+   // =========================================
+  // STUDYPRO – GEWICHTETER FACHSCHNITT
+  // =========================================
 
+  const mean = GradeBook.summary(grades);
   const targets = schoolList()
     .filter(x => x.id !== f.id && !x.archived)
     .map(x =>
@@ -18974,7 +18962,15 @@ function schoolDetail(f) {
           r.work;
 
         const info = type === 'grades'
-          ? number(r.value)
+               ? number(r.value) +
+
+            ' · ' +
+
+            r.gScale +
+
+            ' · Gewicht ' +
+
+            r.gWeight
           : type === 'tasks'
             ? (r.done ? 'Erledigt' : 'Offen') +
               ' · ' + dateLabel(r.date)
@@ -19092,7 +19088,7 @@ function schoolDetail(f) {
         </div>
 
         ${type === 'grades'
-          ? '<p>Durchschnitt (ungewichtet): ' +
+               ? '<p>Gewichteter Schnitt · ' +
             mean + '</p>'
           : ''}
 
