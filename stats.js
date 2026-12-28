@@ -662,7 +662,21 @@ const StudyStats = (() => {
 
       <p>
 
-        ${p.progress.xp} XP
+             ${p.progress.pauseXP
+
+          ? 'XP pausiert'
+
+          : 'Level ' +
+
+            StudyXP.level(p.progress.xp) +
+
+            ' · ' +
+
+            p.progress.xp +
+
+            ' XP'
+
+        }
 
         ·
 
@@ -716,8 +730,7 @@ const StudyStats = (() => {
         Einheiten erledigt sind.
 
         Die Serie zählt aufeinanderfolgende
-        XP-Tage bis heute oder gestern.
-
+       Aktivitätstage bis heute oder gestern.
       </p>
 
 
