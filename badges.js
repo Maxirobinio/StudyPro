@@ -12,7 +12,42 @@ const StudyBadges = (() => {
   // =========================================
 
   const definitions = [
+// =========================================
+// LERNSERIEN – IM RHYTHMUS
+// =========================================
 
+[
+
+  'series3',
+
+  '🌿',
+
+  'Im Rhythmus',
+
+  3,
+
+  '3 Lerntage in Folge'
+
+],
+
+
+// =========================================
+// LERNSERIEN – LERNWOCHE
+// =========================================
+
+[
+
+  'series7',
+
+  '🌻',
+
+  'Lernwoche',
+
+  7,
+
+  '7 Lerntage in Folge'
+
+],
     [
 
       'start',
@@ -260,7 +295,22 @@ const StudyBadges = (() => {
     // FORTSCHRITTSWERTE ZURÜCKGEBEN
     // =====================================
 
-    return {
+ // =========================================
+// LÄNGSTE ERREICHTE LERNSERIE
+// =========================================
+
+const best = StudyStreaks.calc(
+
+  g.days
+
+).longest;
+
+
+return {
+
+  series3: best,
+
+  series7: best,
 
       start: total,
 
