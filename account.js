@@ -1340,9 +1340,6 @@ async function startAccounts() {
         showUser(user);
 
 
-        rememberInput.checked = false;
-
-
         // Anmeldung und Kontoverwaltung
         // abhängig vom aktuellen Status anzeigen.
 
