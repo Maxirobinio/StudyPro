@@ -125,7 +125,15 @@ const StudyXP = (() => {
 
 
     // Aktivität für Lernstatistiken speichern
+// =========================================
+// TAGESZIEL FÜR DIESEN TAG FESTLEGEN
+// =========================================
 
+if (!day.actions.length) {
+
+  day.goalTarget = StudyGoals.daily(g);
+
+}
     day.actions.push(key);
 
 
@@ -533,7 +541,7 @@ const StudyXP = (() => {
     // 11. TAGESZIEL
     // =========================================
 
-    if (++day.rewardCount === dailyGoal) {
+if (++day.rewardCount === StudyGoals.limit(day)) {
 
       bonus += 30;
 
