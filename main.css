@@ -4850,3 +4850,69 @@ html[data-theme="dark"] .paper .ink-violett {
   overflow-wrap: anywhere;
 
 }
+/* =========================================
+   STUDYPRO – PROFESSIONELLER PRÜFUNGSMODUS
+   SCHRITT 21.2
+   ========================================= */
+
+/* Prüfungseinstellungen im Lernmodus ausblenden */
+
+#exam-settings:disabled {
+
+  display: none;
+
+}
+
+/* =========================================
+   1. RESPONSIVE DARSTELLUNG
+   ========================================= */
+
+#exam-settings,
+
+#exam-box,
+
+#exam-answer,
+
+#exam-answer select,
+
+#exam-box progress {
+
+  min-width: 0;
+
+  max-width: 100%;
+
+  overflow-wrap: anywhere;
+
+}
+
+/* =========================================
+   2. COUNTDOWN
+   ========================================= */
+
+#exam-clock {
+
+  font-variant-numeric: tabular-nums;
+
+}
+
+/* =========================================
+   3. FRAGENNAVIGATION
+   ========================================= */
+
+#exam-nav .button {
+
+  min-height: 44px;
+
+  min-width: 44px;
+
+}
+
+/* =========================================
+   4. AKTUELLE FRAGE HERVORHEBEN
+   ========================================= */
+
+#exam-nav [aria-current="step"] {
+
+  outline: 3px solid currentColor;
+
+}
