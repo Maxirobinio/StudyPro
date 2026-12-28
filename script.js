@@ -246,6 +246,42 @@ function cardLanguage(code) {
       : 'de-DE';
 
 }
+// =========================================
+// STUDYPRO – AUFGABENKONFIGURATION
+// =========================================
+
+
+// Verfügbare Prioritätsstufen
+
+const taskRanks = [
+
+  'Niedrig',
+
+  'Normal',
+
+  'Hoch',
+
+  'Dringend'
+
+];
+
+
+// Verfügbare Wiederholungsintervalle
+
+const taskCycles = [
+
+  'Einmalig',
+
+  'Täglich',
+
+  'Wöchentlich'
+
+];
+
+
+// Aktuell ausgewählte Aufgabenfilter
+
+let taskFilter = {};
 function cleanEntry(type, value) {
   if (!value || typeof value !== 'object') return null;
 
@@ -375,7 +411,27 @@ function cleanEntry(type, value) {
         : null;
     }
     case 'tasks':
-      return title ? { id: key, title, subject, date, done: value.done === true } : null;
+      return title
+
+        ? {
+
+          id: key,
+
+          title,
+
+          subject,
+
+          date,
+
+          done: value.done === true,
+
+          // Erweiterte Aufgabeninformationen
+
+          ...taskFields(value)
+
+        }
+
+        : null;
     case 'grades': {
       const grade = typeof value.value === 'number' ? value.value : Number(text(value.value).replace(',', '.'));
       return text(value.subject) && Number.isFinite(grade) && grade >= 1 && grade <= 6
@@ -689,6 +745,29 @@ function prepareProfile(item) {
         cleanEntry('notes', n)
       )
     );
+  }
+    // =========================================
+  // STUDYPRO – AUFGABENPAPIERKORB PRÜFEN
+  // =========================================
+
+  if (item.taskTrash !== undefined) {
+
+    checkStorage(
+
+      Array.isArray(item.taskTrash) &&
+
+      item.taskTrash.every(t =>
+
+        isRecord(t) &&
+
+        t.id &&
+
+        cleanEntry('tasks', t)
+
+      )
+
+    );
+
   }
   return {
 
@@ -9001,52 +9080,1131 @@ function cardsScreen() {
 
 }
 
-function plannerScreen() {
-  const task = editable('tasks');
-  const tasks = [...data().tasks].sort((a, b) =>
-    Number(a.done) - Number(b.done) || (a.date || '9999').localeCompare(b.date || '9999')
+// =========================================
+// STUDYPRO – SCHRITT 22
+// PROFESSIONELLE AUFGABENVERWALTUNG
+// =========================================
+
+
+// =========================================
+// 1. AUFGABENDATEN VALIDIEREN
+// =========================================
+
+function taskFields(v) {
+
+  return {
+
+    detail: text(v.detail, 2000),
+
+    topic: text(v.topic, 100),
+
+    clock: /^([01]\d|2[0-3]):[0-5]\d$/.test(v.clock)
+      ? v.clock
+      : '',
+
+    rank: taskRanks.includes(v.rank)
+      ? v.rank
+      : 'Normal',
+
+    cycle: taskCycles.includes(v.cycle)
+      ? v.cycle
+      : 'Einmalig',
+
+    minutes: Math.min(
+      1440,
+      Math.max(
+        0,
+        parseInt(v.minutes, 10) || 0
+      )
+    ),
+
+    alarm: /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(v.alarm)
+      ? v.alarm
+      : '',
+
+    steps: text(v.steps, 6000),
+
+    spawned: v.spawned === true
+
+  };
+
+}
+
+
+// =========================================
+// 2. DATUM BERECHNEN
+// =========================================
+
+function taskDay(day, n) {
+
+  const d = new Date(day + 'T12:00');
+
+  d.setDate(d.getDate() + n);
+
+  return d.toLocaleDateString('sv-SE');
+
+}
+
+
+// =========================================
+// 3. AUFGABEN DUPLIZIEREN UND WIEDERHOLEN
+// =========================================
+
+function taskCopy(t, days = 0) {
+
+  const copy = {
+
+    ...t,
+
+    id: id(),
+
+    done: false,
+
+    spawned: false,
+
+    steps: t.steps.replace(/^\[x\] /gm, '')
+
+  };
+
+  if (days) {
+
+    copy.date = taskDay(t.date, days);
+
+    // Erinnerung ebenfalls verschieben
+
+    if (t.alarm) {
+
+      copy.alarm =
+
+        taskDay(t.alarm.slice(0, 10), days) +
+
+        t.alarm.slice(10);
+
+    }
+
+  }
+
+  return copy;
+
+}
+
+
+// =========================================
+// 4. AUSWAHLFELDER ERSTELLEN
+// =========================================
+
+function taskSelect(label, name, list, selected) {
+
+  return `
+
+    <label>
+
+      ${label}
+
+      <select name="${name}">
+
+        ${list.map(x =>
+
+          option(
+            x,
+            x || 'Alle',
+            selected
+          )
+
+        ).join('')}
+
+      </select>
+
+    </label>
+
+  `;
+
+}
+
+
+// =========================================
+// 5. ERINNERUNGEN ERMITTELN
+// =========================================
+
+function taskReminders() {
+
+  const due = data().tasks.filter(t =>
+
+    !t.done &&
+
+    t.alarm &&
+
+    Date.parse(t.alarm) <= Date.now()
+
   );
 
-  return `<div class="columns">
-    ${entryForm('tasks', 'Lernaufgabe planen',
-      input('Aufgabe', 'title', task.title, 'required maxlength="150"') +
-      input('Fach', 'subject', task.subject, 'maxlength="100"') +
-      input('Termin', 'date', task.date, 'type="date"'),
-      'Aufgabe hinzufügen')}
-    ${panel(`<h2>Deine Aufgaben</h2>${tasks.map(item => `
-      <article class="item row between">
-        <div>
-          <label class="check">
-            <input type="checkbox" data-task="${escape(item.id)}" ${item.done ? 'checked' : ''}>
-            ${escape(item.title)}
-          </label>
-                    ${
-            isVisible('notes') &&
-            item.noteId &&
-            getEntry('notes', item.noteId)
+  return due.length
 
-              ? `
-                <details>
+    ? 'Erinnerung · ' +
 
-                  <summary>
-                    Lernzettel lesen
-                  </summary>
+      due.map(t => t.title).join(' · ')
 
-                  ${noteHTML(
-                    getEntry('notes', item.noteId)
-                  )}
+    : '';
 
-                </details>
-              `
-
-              : ''
-          }
-          <small>${escape(item.subject)} · ${dateLabel(item.date)}${!item.done && item.date && item.date < today() ? ' · Überfällig' : ''}</small>
-        </div>
-        ${controls('tasks', item)}
-      </article>`).join('') || empty('Noch keine Aufgaben geplant.')}`)}
-  </div>`;
 }
+
+
+// Erinnerungen alle 30 Sekunden aktualisieren
+
+setInterval(() => {
+
+  const box = $('task-alert');
+
+  if (
+
+    box &&
+
+    box.textContent !== taskReminders()
+
+  ) {
+
+    box.textContent = taskReminders();
+
+  }
+
+}, 30000);
+
+
+// =========================================
+// 6. HAUPTOBERFLÄCHE
+// =========================================
+
+function plannerScreen() {
+
+  const t = editable('tasks');
+
+  const f = taskFilter;
+
+  const subjects = [
+
+    ...new Set(
+
+      [
+
+        ...data().tasks,
+
+        ...(profile().taskTrash || [])
+
+      ].map(x => x.subject)
+
+    )
+
+  ].sort();
+
+
+  return `
+
+    <div class="columns">
+
+      ${entryForm(
+
+        'tasks',
+
+        'Neue Aufgabe',
+
+        input(
+
+          'Aufgabe',
+
+          'title',
+
+          t.title,
+
+          'required maxlength="150"'
+
+        ) +
+
+        input(
+
+          'Fach',
+
+          'subject',
+
+          t.subject,
+
+          'maxlength="100"'
+
+        ) +
+
+        input(
+
+          'Fällig am',
+
+          'date',
+
+          t.date,
+
+          'type="date"'
+
+        ) +
+
+        `
+
+        <details ${t.id ? 'open' : ''}>
+
+          <summary>
+
+            Details und Wiederholung
+
+          </summary>
+
+          ${input(
+
+            'Thema',
+
+            'topic',
+
+            t.topic,
+
+            'maxlength="100"'
+
+          )}
+
+          ${area(
+
+            'Beschreibung',
+
+            'detail',
+
+            t.detail,
+
+            'maxlength="2000"'
+
+          )}
+
+          ${input(
+
+            'Uhrzeit',
+
+            'clock',
+
+            t.clock,
+
+            'type="time"'
+
+          )}
+
+          ${taskSelect(
+
+            'Priorität',
+
+            'rank',
+
+            taskRanks,
+
+            t.rank || 'Normal'
+
+          )}
+
+          ${input(
+
+            'Dauer in Minuten',
+
+            'minutes',
+
+            t.minutes || '',
+
+            'type="number" min="1" max="1440"'
+
+          )}
+
+          ${taskSelect(
+
+            'Wiederholung',
+
+            'cycle',
+
+            taskCycles,
+
+            t.cycle
+
+          )}
+
+          ${input(
+
+            'Erinnerung im geöffneten Planer',
+
+            'alarm',
+
+            t.alarm,
+
+            'type="datetime-local"'
+
+          )}
+
+          ${area(
+
+            'Unteraufgaben · eine pro Zeile, [x] für erledigt',
+
+            'steps',
+
+            t.steps,
+
+            'maxlength="6000"'
+
+          )}
+
+        </details>
+
+        `,
+
+        'Aufgabe hinzufügen'
+
+      )}
+
+
+      ${panel(`
+
+        <h2>Deine Aufgaben</h2>
+
+        <div role="status" id="task-alert">
+
+          ${escape(taskReminders())}
+
+        </div>
+
+        <form id="task-filters">
+
+          ${taskSelect(
+
+            'Ansicht',
+
+            'view',
+
+            [
+
+              'Alle Aufgaben',
+
+              'Offen',
+
+              'Heute',
+
+              'Morgen',
+
+              'Diese Woche',
+
+              'Demnächst',
+
+              'Überfällig',
+
+              'Erledigt',
+
+              'Papierkorb'
+
+            ],
+
+            f.view
+
+          )}
+
+          ${input(
+
+            'Kalendertag',
+
+            'day',
+
+            f.day,
+
+            'type="date"'
+
+          )}
+
+          ${taskSelect(
+
+            'Fach',
+
+            'subject',
+
+            ['', ...subjects],
+
+            f.subject
+
+          )}
+
+          ${taskSelect(
+
+            'Priorität',
+
+            'rank',
+
+            ['', ...taskRanks],
+
+            f.rank
+
+          )}
+
+          ${taskSelect(
+
+            'Sortieren nach',
+
+            'sort',
+
+            [
+
+              'Termin',
+
+              'Priorität',
+
+              'Fach'
+
+            ],
+
+            f.sort
+
+          )}
+
+          ${button(
+
+            'Filter zurücksetzen',
+
+            'data-plan="reset"'
+
+          )}
+
+        </form>
+
+        <div id="task-list" class="stack">
+
+          ${taskList()}
+
+        </div>
+
+      `)}
+
+    </div>
+
+  `;
+
+}
+
+
+// =========================================
+// 7. AUFGABEN FILTERN UND SORTIEREN
+// =========================================
+
+function taskList() {
+
+  const f = taskFilter;
+
+  const bin = f.view === 'Papierkorb';
+
+  const day = today();
+
+  // Sonntag der aktuellen Woche
+
+  const end = taskDay(
+
+    day,
+
+    6 - (new Date().getDay() + 6) % 7
+
+  );
+
+  const list = bin
+
+    ? profile().taskTrash || []
+
+    : data().tasks;
+
+
+  // Sortierbarer Zeitpunkt
+
+  const stamp = t =>
+
+    (t.date || '9999-12-31') +
+
+    'T' +
+
+    (t.clock || '23:59');
+
+
+  // Überfällige Aufgaben erkennen
+
+  const late = t =>
+
+    !t.done &&
+
+    t.date &&
+
+    Date.parse(stamp(t) + ':59') < Date.now();
+
+
+  return list.filter(t => {
+
+    // Kombinierbare Filter
+
+    if (
+
+      (f.day && t.date !== f.day) ||
+
+      (f.subject && t.subject !== f.subject) ||
+
+      (f.rank && t.rank !== f.rank)
+
+    ) {
+
+      return false;
+
+    }
+
+
+    switch (f.view) {
+
+      case 'Offen':
+
+        return !t.done;
+
+
+      case 'Erledigt':
+
+        return t.done;
+
+
+      case 'Heute':
+
+        return !t.done && t.date === day;
+
+
+      case 'Morgen':
+
+        return !t.done &&
+
+          t.date === taskDay(day, 1);
+
+
+      case 'Diese Woche':
+
+        return !t.done &&
+
+          t.date >= taskDay(end, -6) &&
+
+          t.date <= end;
+
+
+      case 'Demnächst':
+
+        return !t.done &&
+
+          t.date > day &&
+
+          t.date <= taskDay(day, 7);
+
+
+      case 'Überfällig':
+
+        return late(t);
+
+
+      default:
+
+        return true;
+
+    }
+
+  })
+
+
+  // =====================================
+  // SORTIERUNG
+  // =====================================
+
+  .sort((a, b) =>
+
+    (
+
+      f.sort === 'Priorität'
+
+        ? taskRanks.indexOf(b.rank) -
+
+          taskRanks.indexOf(a.rank)
+
+        : f.sort === 'Fach'
+
+          ? a.subject.localeCompare(b.subject)
+
+          : 0
+
+    )
+
+    ||
+
+    stamp(a).localeCompare(stamp(b))
+
+  )
+
+
+  // =====================================
+  // AUFGABENKARTEN ERSTELLEN
+  // =====================================
+
+  .map(t => {
+
+    const key = escape(t.id);
+
+    const cmd = (name, label) =>
+
+      button(
+
+        label,
+
+        `data-plan="${name}" data-id="${key}"`
+
+      );
+
+
+    // Papierkorb
+
+    if (bin) {
+
+      return `
+
+        <article class="item">
+
+          ${escape(t.title)}
+
+          ${cmd(
+
+            'restore',
+
+            'Wiederherstellen'
+
+          )}
+
+          ${cmd(
+
+            'purge',
+
+            'Endgültig löschen'
+
+          )}
+
+        </article>
+
+      `;
+
+    }
+
+
+    // Vorhandenen Lernzettel übernehmen
+
+    const note =
+
+      isVisible('notes') &&
+
+      t.noteId &&
+
+      getEntry('notes', t.noteId);
+
+
+    return `
+
+      <article class="item stack">
+
+        <label class="check">
+
+          <input
+
+            type="checkbox"
+
+            data-task="${key}"
+
+            ${t.done ? 'checked' : ''}
+
+          >
+
+          ${escape(t.title)}
+
+        </label>
+
+
+        ${late(t)
+
+          ? pill('Überfällig · neu planen')
+
+          : ''
+
+        }
+
+
+        <small>
+
+          ${escape([
+
+            t.subject,
+
+            t.topic,
+
+            t.rank,
+
+            dateLabel(t.date),
+
+            t.clock,
+
+            t.minutes && t.minutes + ' min',
+
+            t.cycle
+
+          ].filter(Boolean).join(' · '))}
+
+        </small>
+
+
+        ${t.detail
+
+          ? `<p>${escape(t.detail)}</p>`
+
+          : ''
+
+        }
+
+
+        ${t.steps.split('\n').map((s, i) =>
+
+          s.trim()
+
+            ? `
+
+              <label class="check">
+
+                <input
+
+                  type="checkbox"
+
+                  data-step="${i}"
+
+                  data-id="${key}"
+
+                  ${s.startsWith('[x] ')
+
+                    ? 'checked'
+
+                    : ''
+
+                  }
+
+                >
+
+                ${escape(
+
+                  s.replace(/^\[x\] /, '')
+
+                )}
+
+              </label>
+
+            `
+
+            : ''
+
+        ).join('')}
+
+
+        ${note
+
+          ? `
+
+            <details>
+
+              <summary>
+
+                Lernzettel lesen
+
+              </summary>
+
+              ${noteHTML(note)}
+
+            </details>
+
+          `
+
+          : ''
+
+        }
+
+
+        <div class="row">
+
+          ${button(
+
+            'Bearbeiten',
+
+            `data-action="edit"
+             data-type="tasks"
+             data-id="${key}"`
+
+          )}
+
+          ${cmd('move', '+1 Tag')}
+
+          ${cmd('copy', 'Duplizieren')}
+
+          ${cmd('trash', 'Papierkorb')}
+
+        </div>
+
+      </article>
+
+    `;
+
+  }).join('')
+
+  ||
+
+  empty('Keine passenden Aufgaben.');
+
+}
+
+
+// =========================================
+// 8. FILTER UND UNTERAUFGABEN
+// =========================================
+
+$('view').addEventListener('change', e => {
+
+  const el = e.target;
+
+
+  // Filter aktualisieren
+
+  if (el.form?.id === 'task-filters') {
+
+    taskFilter = Object.fromEntries(
+
+      new FormData(el.form)
+
+    );
+
+    $('task-list').innerHTML = taskList();
+
+  }
+
+
+  // Unteraufgabe erkennen
+
+  if (el.dataset.step === undefined) {
+
+    return;
+
+  }
+
+
+  if (!save((_, p) => {
+
+    const t = p.data.tasks.find(
+
+      x => x.id === el.dataset.id
+
+    );
+
+    const rows = t.steps.split('\n');
+
+    const i = Number(el.dataset.step);
+
+
+    rows[i] =
+
+      (el.checked ? '[x] ' : '') +
+
+      rows[i].replace(/^\[x\] /, '');
+
+
+    if (rows.join('\n').length > 6000) {
+
+      throw Error();
+
+    }
+
+    t.steps = rows.join('\n');
+
+  }, 'Unteraufgabe aktualisiert.')) {
+
+    // Bei Speicherfehler Zustand zurücksetzen
+
+    el.checked = !el.checked;
+
+  }
+
+});
+
+
+// =========================================
+// 9. AUFGABENAKTIONEN UND PAPIERKORB
+// =========================================
+
+$('view').addEventListener('click', e => {
+
+  const b = e.target.closest('[data-plan]');
+
+  if (!b || page !== 'planner') {
+
+    return;
+
+  }
+
+
+  const {
+
+    plan,
+
+    id: key
+
+  } = b.dataset;
+
+
+  // Filter zurücksetzen
+
+  if (plan === 'reset') {
+
+    taskFilter = {};
+
+    return render();
+
+  }
+
+
+  // Endgültige Löschung bestätigen
+
+  if (
+
+    plan === 'purge' &&
+
+    !confirm('Aufgabe endgültig löschen?')
+
+  ) {
+
+    return;
+
+  }
+
+
+  if (save((_, p) => {
+
+    const tasks = p.data.tasks;
+
+    const bin = p.taskTrash ??= [];
+
+
+    // Passende Datenquelle bestimmen
+
+    const source =
+
+      ['restore', 'purge'].includes(plan)
+
+        ? bin
+
+        : tasks;
+
+
+    const i = source.findIndex(
+
+      t => t.id === key
+
+    );
+
+    if (i < 0) throw Error();
+
+
+    const t = source[i];
+
+
+    // Aufgabe in Papierkorb verschieben
+
+    if (plan === 'trash') {
+
+      bin.unshift(
+
+        ...tasks.splice(i, 1)
+
+      );
+
+    }
+
+
+    // Aufgabe wiederherstellen
+
+    if (plan === 'restore') {
+
+      tasks.unshift(
+
+        ...bin.splice(i, 1)
+
+      );
+
+    }
+
+
+    // Endgültig löschen
+
+    if (plan === 'purge') {
+
+      bin.splice(i, 1);
+
+    }
+
+
+    // Aufgabe duplizieren
+
+    if (plan === 'copy') {
+
+      tasks.unshift(
+
+        taskCopy(t)
+
+      );
+
+    }
+
+
+    // Aufgabe einen Tag verschieben
+
+    if (plan === 'move') {
+
+      t.date = taskDay(
+
+        t.date || today(),
+
+        1
+
+      );
+
+      // Erinnerung mitverschieben
+
+      if (t.alarm) {
+
+        t.alarm =
+
+          taskDay(
+
+            t.alarm.slice(0, 10),
+
+            1
+
+          ) +
+
+          t.alarm.slice(10);
+
+      }
+
+    }
+
+  }, 'Aufgaben aktualisiert.')) {
+
+    if (edit?.id === key) {
+
+      edit = null;
+
+    }
+
+    render();
+
+  }
+
+});
 
 function gradesScreen() {
   const grade = editable('grades');
@@ -14727,6 +15885,9 @@ function profilesScreen() {
 }
 
 function resetProfileView() {
+    // Aufgabenfilter beim Profilwechsel zurücksetzen
+
+  taskFilter = {};
     // Laufenden Prüfungs-Timer beenden
 
   clearInterval(quiz?.exam?.timer);
@@ -15123,7 +16284,43 @@ function navigate(target) {
 
 function saveEntry(type, values) {
   const previous = editable(type);
-  if (type === 'tasks') values.done = previous.done ?? false;
+  // =========================================
+  // STUDYPRO – ERWEITERTE AUFGABEN SPEICHERN
+  // =========================================
+
+  if (type === 'tasks') {
+
+    // Bestehenden Aufgabenstatus erhalten
+
+    values.done = previous.done ?? false;
+
+    // Bereits erzeugte Wiederholung merken
+
+    values.spawned = previous.spawned;
+
+    // Uhrzeiten und Wiederholungen
+    // benötigen ein Fälligkeitsdatum.
+
+    if (
+
+      !values.date &&
+
+      (
+        values.clock ||
+        values.cycle !== 'Einmalig'
+      )
+
+    ) {
+
+      return announce(
+
+        'Bitte für Uhrzeit oder Wiederholung ein Datum wählen.'
+
+      );
+
+    }
+
+  }
    // =========================================
   // STUDYPRO – ERWEITERTE QUIZFRAGEN SPEICHERN
   // =========================================
@@ -15632,8 +16829,42 @@ $('view').addEventListener('change', event => {
     const taskId = control.dataset.task;
     if (save((draft, active) => {
       const task = active.data.tasks.find(item => item.id === taskId);
-           if (task) task.done = control.checked;
+           // Aufgabe überprüfen
 
+      if (!task) throw Error();
+
+      // Erledigungsstatus aktualisieren
+
+      task.done = control.checked;
+
+      // Wiederkehrende Aufgabe erzeugen
+
+      if (
+        task.done &&
+        task.date &&
+        !task.spawned &&
+        task.cycle !== 'Einmalig'
+      ) {
+
+        active.data.tasks.unshift(
+
+          taskCopy(
+
+            task,
+
+            task.cycle === 'Täglich'
+              ? 1
+              : 7
+
+          )
+
+        );
+
+        // Doppelte Folgeaufgaben verhindern
+
+        task.spawned = true;
+
+      }
     }, control.checked
       ? 'Aufgabe erledigt.'
       : 'Aufgabe wieder geöffnet.',
