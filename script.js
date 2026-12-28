@@ -381,15 +381,21 @@ function cleanEntry(type, value) {
       return text(value.subject) && Number.isFinite(grade) && grade >= 1 && grade <= 6
         ? { id: key, subject, work: text(value.work, 150) || 'Leistung', value: grade } : null;
     }
-    case 'quizzes': {
-      const question = text(value.question, 500);
-      const options = Array.isArray(value.options) ? value.options.map(item => text(item, 500)) : [];
-      const correct = value.correct;
-      if (!question || options.length !== 4 || options.some(option => !option)
-        || new Set(options.map(option => option.toLowerCase())).size !== 4
-        || !Number.isInteger(correct) || correct < 0 || correct > 3) return null;
-      return { id: key, subject, question, options, correct };
-    }
+      // =========================================
+    // ERWEITERTE QUIZFRAGEN VALIDIEREN
+    // =========================================
+
+    case 'quizzes':
+
+      return readQuestion(
+
+        value,
+
+        key,
+
+        subject
+
+      );
     case 'results': {
       const { score, total } = value;
       return title && date && Number.isInteger(score) && Number.isInteger(total)
@@ -9082,106 +9088,2045 @@ function shuffle(entries) {
   return list;
 }
 
-function quizStage() {
-  if (!quiz) return empty('Wähle ein Quiz aus und starte eine Runde.');
-  if (quiz.finished) return `<h3>${quiz.score} von ${quiz.questions.length} Fragen richtig beantwortet.</h3>`;
+// =========================================
+// STUDYPRO – ERWEITERTES QUIZ-SYSTEM
+// SCHRITT 21.1
+// =========================================
 
-  const question = quiz.questions[quiz.index];
-  const answered = quiz.answer !== null;
-  return `
-    <small>Frage ${quiz.index + 1} von ${quiz.questions.length}</small>
-    <h3>${escape(question.question)}</h3>
-    <div class="answers stack">${question.options.map((label, index) => {
-      const style = answered && index === question.correct ? 'right' :
-        answered && index === quiz.answer ? 'wrong' : 'quiet';
-      return button(label, `data-answer="${index}" ${answered ? 'disabled' : ''}`, style);
-    }).join('')}</div>
-    ${answered ? `<p role="status">${quiz.answer === question.correct ? 'Richtig!' : 'Richtige Antwort: ' + escape(question.options[question.correct])}</p>
-      <div>${action(quiz.index + 1 === quiz.questions.length ? 'Ergebnis anzeigen' : 'Nächste Frage', 'next-question')}</div>` : ''}
-  `;
+// =========================================
+// 1. UNTERSTÜTZTE FRAGETYPEN
+// =========================================
+
+function qTypes() {
+
+  return {
+
+    one: 'Single Choice',
+
+    many: 'Multiple Choice',
+
+    free: 'Freitext',
+
+    bool: 'Wahr oder falsch',
+
+    gap: 'Lückentext',
+
+    pair: 'Zuordnung',
+
+    order: 'Reihenfolge',
+
+    num: 'Zahl',
+
+    image: 'Bildfrage'
+
+  };
+
 }
 
-function quizScreen() {
-  const question = editable('quizzes');
-  const own = data().quizzes;
-  const options = option('mixed', 'Gemischtes Beispielquiz', quizMode) +
-    subjects(examples).map(subject => option(subject, subject, quizMode)).join('') +
-    subjects(own).map(subject => option('own:' + subject, 'Eigene Fragen · ' + subject, quizMode)).join('');
+// =========================================
+// 2. TEXTANTWORTEN VEREINHEITLICHEN
+// =========================================
+
+function qNorm(s) {
+
+  return s
+
+    .normalize('NFC')
+
+    .trim()
+
+    .replace(/\s+/g, ' ')
+
+    .toLowerCase();
+
+}
+
+// =========================================
+// 3. NUMERISCHE ANTWORTEN ÜBERPRÜFEN
+// =========================================
+
+function qNumber(s) {
+
+  return /^[+-]?\d+([.,]\d+)?$/.test(
+
+    s.trim()
+
+  )
+
+    ? Number(s.replace(',', '.'))
+
+    : NaN;
+
+}
+
+// =========================================
+// 4. QUIZFRAGEN VALIDIEREN
+// =========================================
+
+function readQuestion(v, key, subject) {
+
+  // Alte Fragen automatisch als
+  // Single Choice behandeln
+
+  const k = v.qType ?? 'one';
+
+  const question = text(
+
+    v.question,
+
+    500
+
+  );
+
+  if (
+
+    !question ||
+
+    !Object.hasOwn(qTypes(), k)
+
+  ) {
+
+    return null;
+
+  }
+
+  // Antwortmöglichkeiten einlesen
+
+  let a = Array.isArray(v.options)
+
+    ? v.options.map(
+
+        x => text(x, 500)
+
+      )
+
+    : [];
+
+  // Wahr-oder-falsch-Fragen erzeugen
+
+  if (k === 'bool') {
+
+    a = [
+
+      'Wahr',
+
+      'Falsch'
+
+    ];
+
+  }
+
+  // Doppelte und leere Antworten erkennen
+
+  const unique = xs =>
+
+    xs.every(Boolean) &&
+
+    new Set(
+
+      xs.map(qNorm)
+
+    ).size === xs.length;
+
+  if (
+
+    !unique(a) ||
+
+    !a.length ||
+
+    a.length > 8
+
+  ) {
+
+    return null;
+
+  }
+
+  // Mindestanzahl von Antworten
+
+  if (
+
+    [
+
+      'one',
+
+      'many',
+
+      'pair',
+
+      'order',
+
+      'image'
+
+    ].includes(k) &&
+
+    a.length < 2
+
+  ) {
+
+    return null;
+
+  }
+
+  // Lückentext überprüfen
+
+  if (
+
+    k === 'gap' &&
+
+    !question.includes('___')
+
+  ) {
+
+    return null;
+
+  }
+
+  // Numerische Lösung überprüfen
+
+  if (
+
+    k === 'num' &&
+
+    (
+
+      a.length !== 1 ||
+
+      !Number.isFinite(qNumber(a[0]))
+
+    )
+
+  ) {
+
+    return null;
+
+  }
+
+  // =====================================
+  // ZUORDNUNGSAUFGABEN ÜBERPRÜFEN
+  // =====================================
+
+  if (k === 'pair') {
+
+    const pairs = a.map(
+
+      x => x.split('|').map(
+
+        y => y.trim()
+
+      )
+
+    );
+
+    if (
+
+      pairs.some(p => p.length !== 2) ||
+
+      !unique(pairs.map(p => p[0])) ||
+
+      !unique(pairs.map(p => p[1]))
+
+    ) {
+
+      return null;
+
+    }
+
+  }
+
+  // =====================================
+  // RICHTIGE ANTWORTEN BESTIMMEN
+  // =====================================
+
+  const keys = k === 'many'
+
+    ? v.qKeys
+
+    : ['one', 'image', 'bool'].includes(k)
+
+      ? [v.correct]
+
+      : [0];
+
+  if (
+
+    !Array.isArray(keys) ||
+
+    !keys.length ||
+
+    keys.some(
+
+      i =>
+
+        !Number.isInteger(i) ||
+
+        i < 0 ||
+
+        i >= a.length
+
+    ) ||
+
+    new Set(keys).size !== keys.length ||
+
+    (k === 'many' && keys.length < 2)
+
+  ) {
+
+    return null;
+
+  }
+
+  // =====================================
+  // PUNKTE VALIDIEREN
+  // =====================================
+
+  const points = Number(
+
+    v.qPoints ?? 1
+
+  );
+
+  if (
+
+    !Number.isInteger(points) ||
+
+    points < 1 ||
+
+    points > 20
+
+  ) {
+
+    return null;
+
+  }
+
+  // Bildfrage überprüfen
+
+  const photo = k === 'image'
+
+    ? notePhoto(v.qPic)
+
+    : '';
+
+  if (k === 'image' && !photo) {
+
+    return null;
+
+  }
+
+  // =====================================
+  // VOLLSTÄNDIGE FRAGE ZURÜCKGEBEN
+  // =====================================
+
+  return {
+
+    id: key,
+
+    subject,
+
+    question,
+
+    options: a,
+
+    correct: keys[0],
+
+    qType: k,
+
+    qKeys: keys,
+
+    qPoints: points,
+
+    qTitle: text(v.qTitle, 80),
+
+    qTopic: text(v.qTopic, 80),
+
+    qWhy: text(v.qWhy, 800),
+
+    qPic: photo,
+
+    qAlt: text(v.qAlt, 150),
+
+    qLevel: text(v.qLevel, 20) || 'Mittel'
+
+  };
+
+}
+
+// =========================================
+// 5. RICHTIGE LÖSUNG DARSTELLEN
+// =========================================
+
+function qSolution(q) {
+
+  if (q.qType === 'order') {
+
+    return q.options.join(' → ');
+
+  }
+
+  if (
+
+    ['pair', 'gap', 'free'].includes(q.qType)
+
+  ) {
+
+    return q.options.join(' · ');
+
+  }
+
+  return (
+
+    q.qKeys || [q.correct]
+
+  ).map(
+
+    i => q.options[i]
+
+  ).join(' · ');
+
+}
+
+// =========================================
+// 6. PROFESSIONELLER FRAGENEDITOR
+// =========================================
+
+function qEditor(q) {
+
+  const k = q.qType || 'one';
 
   return `
-    <div class="columns">
-      ${panel(`<h2>Wissen testen</h2><form id="quiz-form">
-        <label>Quiz auswählen<select name="mode">${options}</select></label><div>${submit('Quiz starten')}</div>
-        </form><div class="stack" id="quiz-stage">${quizStage()}</div>`)}
-      ${entryForm('quizzes', 'Eigene Frage erstellen',
-        input('Frage', 'question', question.question, 'required maxlength="500"') +
-        input('Fach', 'subject', question.subject, 'maxlength="100"') +
-        [0, 1, 2, 3].map(index => input('Antwort ' + (index + 1), 'choice' + index, question.options?.[index], 'required maxlength="500"')).join('') +
-        `<label>Richtige Antwort<select name="correct">
-          ${[0, 1, 2, 3].map(index => option(String(index), 'Antwort ' + (index + 1), String(question.correct ?? 0))).join('')}
-        </select></label>`,
-        'Frage speichern')}
+
+    <label>
+
+      Fragetyp
+
+      <select name="qType">
+
+        ${Object.entries(qTypes()).map(
+
+          ([v, s]) => option(v, s, k)
+
+        ).join('')}
+
+      </select>
+
+    </label>
+
+    ${input(
+
+      'Quiztitel',
+
+      'qTitle',
+
+      q.qTitle,
+
+      'maxlength="80"'
+
+    )}
+
+    ${input(
+
+      'Thema',
+
+      'qTopic',
+
+      q.qTopic,
+
+      'maxlength="80"'
+
+    )}
+
+    <small id="q-help"></small>
+
+    ${area(
+
+      'Antworten, eine pro Zeile',
+
+      'qLines',
+
+      q.options?.join('\n'),
+
+      'rows="5"'
+
+    )}
+
+    ${input(
+
+      'Richtige Nummern',
+
+      'qNums',
+
+      (
+
+        q.qKeys || [q.correct ?? 0]
+
+      ).map(
+
+        i => i + 1
+
+      ).join(',')
+
+    )}
+
+    <div id="q-image">
+
+      <label>
+
+        Bild bis 5 MB
+
+        <input
+
+          type="file"
+
+          id="q-file"
+
+          accept="image/png,image/jpeg,image/webp"
+
+        >
+
+      </label>
+
+      <input
+
+        type="hidden"
+
+        name="qPic"
+
+        value="${notePhoto(q.qPic)}"
+
+      >
+
+      ${input(
+
+        'Bildbeschreibung',
+
+        'qAlt',
+
+        q.qAlt,
+
+        'maxlength="150"'
+
+      )}
+
+      <div id="q-preview"></div>
+
+      <small role="status">
+
+        Das Bild wird mit der Frage geteilt.
+
+      </small>
+
     </div>
-    <h2 class="section-title">Deine Fragen</h2>
-    <div class="stack">${own.map(item => `<article class="item row between">
-      <div>${pill(item.subject)}<h3>${escape(item.question)}</h3></div>${controls('quizzes', item)}
-    </article>`).join('') || empty('Noch keine eigenen Fragen.')}</div>
-    <h2 class="section-title">Letzte Quizversuche</h2>
-    <div class="stack">${data().results.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8).map(item =>
-      `<div class="item row between"><span>${escape(item.title)} · ${dateLabel(item.date)}</span><strong>${item.score} / ${item.total}</strong></div>`
-    ).join('') || empty('Noch keine abgeschlossenen Versuche.')}</div>
-  `;
-}
 
-function startQuiz(mode) {
-  const own = mode.startsWith('own:');
-  const subject = own ? mode.slice(4) : mode;
-  const questions = (own ? data().quizzes : examples).filter(item => mode === 'mixed' || item.subject === subject);
-  if (!questions.length) return announce('Für diese Auswahl gibt es keine Fragen.');
+    ${area(
+
+      'Erklärung',
+
+      'qWhy',
+
+      q.qWhy,
+
+      'maxlength="800"'
+
+    )}
+
+    ${input(
+
+      'Punkte',
+
+      'qPoints',
+
+      q.qPoints ?? 1,
+
+      'type="number" min="1" max="20" required'
+
+    )}
+
+    <label>
+
+      Schwierigkeit
+
+      <select name="qLevel">
+
+        ${[
+
+          'Leicht',
+
+          'Mittel',
+
+          'Schwer'
+
+        ].map(
+
+          x => option(
+
+            x,
+
+            x,
+
+            q.qLevel || 'Mittel'
+
+          )
+
+        ).join('')}
+
+      </select>
+
+    </label>
+
+  `;
+
+}
+// =========================================
+// 7. FRAGENEDITOR INITIALISIEREN
+// =========================================
+
+function initQEditor() {
+
+  const form = $('entry-form');
+
+  const f = form.elements;
+
+  // =====================================
+  // FELDER AN FRAGETYP ANPASSEN
+  // =====================================
+
+  function refresh() {
+
+    const k = f.qType.value;
+
+    $('q-help').textContent = {
+
+      one:
+
+        '2–8 Antworten. Eine richtige Nummer, z. B. 2.',
+
+      many:
+
+        '2–8 Antworten. Mindestens zwei richtige Nummern, z. B. 1,3.',
+
+      free:
+
+        'Eine bis acht akzeptierte Antworten.',
+
+      bool:
+
+        '1 für Wahr, 2 für Falsch.',
+
+      gap:
+
+        'Markiere die Lücke mit ___. Gib mögliche Lösungen unter Antworten ein.',
+
+      pair:
+
+        '2–8 Paare, pro Zeile z. B. Frankreich | Paris.',
+
+      order:
+
+        '2–8 Schritte in richtiger Reihenfolge.',
+
+      num:
+
+        'Eine Zahl ohne Einheit. Komma oder Punkt ist möglich.',
+
+      image:
+
+        'Bild und 2–8 Antworten. Eine richtige Nummer.'
+
+    }[k];
+
+    // Antwortfeld ein- oder ausblenden
+
+    f.qLines.closest('label').hidden =
+
+      k === 'bool';
+
+    // Feld für richtige Nummern
+
+    f.qNums.closest('label').hidden =
+
+      ![
+
+        'one',
+
+        'many',
+
+        'bool',
+
+        'image'
+
+      ].includes(k);
+
+    // Bildbereich
+
+    $('q-image').hidden =
+
+      k !== 'image';
+
+    // Bildvorschau aktualisieren
+
+    $('q-preview').innerHTML =
+
+      notePhoto(f.qPic.value)
+
+        ? `<img
+
+             class="note-photo"
+
+             alt="Vorschau"
+
+             src="${f.qPic.value}"
+
+           >`
+
+        : '';
+
+  }
+
+  f.qType.onchange = refresh;
+
+  refresh();
+
+  // =====================================
+  // BILDVERARBEITUNG
+  // =====================================
+
+  const picker = $('q-file');
+
+  const send = form.querySelector(
+
+    '[type=submit]'
+
+  );
+
+  picker.onchange = async () => {
+
+    const file = picker.files[0];
+
+    picker.value = '';
+
+    if (!file) return;
+
+    // Dateigröße und Dateityp überprüfen
+
+    if (
+
+      file.size > 5242880 ||
+
+      ![
+
+        'image/png',
+
+        'image/jpeg',
+
+        'image/webp'
+
+      ].includes(file.type)
+
+    ) {
+
+      return announce(
+
+        'Bitte PNG, JPEG oder WebP bis 5 MB wählen.'
+
+      );
+
+    }
+
+    let img;
+
+    picker.disabled = true;
+
+    send.disabled = true;
+
+    try {
+
+      img = await createImageBitmap(file);
+
+      if (!form.isConnected) return;
+
+      const canvas =
+
+        document.createElement('canvas');
+
+      const ctx = canvas.getContext('2d');
+
+      // Bild automatisch verkleinern
+
+      for (const size of [
+
+        900,
+
+        600,
+
+        400,
+
+        260
+
+      ]) {
+
+        const scale = Math.min(
+
+          1,
+
+          size / Math.max(
+
+            img.width,
+
+            img.height
+
+          )
+
+        );
+
+        canvas.width = Math.max(
+
+          1,
+
+          Math.round(img.width * scale)
+
+        );
+
+        canvas.height = Math.max(
+
+          1,
+
+          Math.round(img.height * scale)
+
+        );
+
+        ctx.fillStyle = 'white';
+
+        ctx.fillRect(
+
+          0,
+
+          0,
+
+          canvas.width,
+
+          canvas.height
+
+        );
+
+        ctx.drawImage(
+
+          img,
+
+          0,
+
+          0,
+
+          canvas.width,
+
+          canvas.height
+
+        );
+
+        const pic = notePhoto(
+
+          canvas.toDataURL(
+
+            'image/jpeg',
+
+            0.72
+
+          )
+
+        );
+
+        if (pic) {
+
+          f.qPic.value = pic;
+
+          refresh();
+
+          return;
+
+        }
+
+      }
+
+      announce(
+
+        'Bitte einen kleineren Bildausschnitt wählen.'
+
+      );
+
+    } catch {
+
+      if (form.isConnected) {
+
+        announce(
+
+          'Bild konnte nicht geladen werden.'
+
+        );
+
+      }
+
+    } finally {
+
+      img?.close();
+
+      picker.disabled = false;
+
+      send.disabled = false;
+
+    }
+
+  };
+
+}
+// =========================================
+// 8. ANTWORTFELDER ERZEUGEN
+// =========================================
+
+function qInputs(q) {
+
+  const k = q.qType;
+
+  // =====================================
+  // FREITEXT, LÜCKENTEXT UND ZAHLEN
+  // =====================================
+
+  if (
+
+    [
+
+      'free',
+
+      'gap',
+
+      'num'
+
+    ].includes(k)
+
+  ) {
+
+    return input(
+
+      k === 'num'
+
+        ? 'Zahl'
+
+        : 'Antwort',
+
+      'reply',
+
+      '',
+
+      'required maxlength="500"'
+
+    );
+
+  }
+
+  // =====================================
+  // ZUORDNUNG UND REIHENFOLGE
+  // =====================================
+
+  if (
+
+    k === 'pair' ||
+
+    k === 'order'
+
+  ) {
+
+    const labels = q.options.map(
+
+      (x, i) =>
+
+        k === 'pair'
+
+          ? x.split('|')[0]
+
+          : 'Platz ' + (i + 1)
+
+    );
+
+    return labels.map(
+
+      label => `
+
+        <label>
+
+          ${escape(label)}
+
+          <select required name="reply">
+
+            <option value="">
+
+              Bitte wählen
+
+            </option>
+
+            ${q.indices.map(
+
+              i => option(
+
+                String(i),
+
+                k === 'pair'
+
+                  ? q.options[i].split('|')[1].trim()
+
+                  : q.options[i]
+
+              )
+
+            ).join('')}
+
+          </select>
+
+        </label>
+
+      `
+
+    ).join('');
+
+  }
+
+  // =====================================
+  // SINGLE CHOICE, MULTIPLE CHOICE,
+  // BILDFRAGEN UND WAHR ODER FALSCH
+  // =====================================
+
+  return q.indices.map(
+
+    i => `
+
+      <label class="check">
+
+        <input
+
+          type="${k === 'many'
+
+            ? 'checkbox'
+
+            : 'radio'}"
+
+          name="reply"
+
+          value="${i}"
+
+        >
+
+        ${escape(q.options[i])}
+
+      </label>
+
+    `
+
+  ).join('');
+
+}
+// =========================================
+// 9. QUIZANSICHT
+// =========================================
+
+function quizStage() {
+
+  if (!quiz) {
+
+    return empty(
+
+      'Wähle ein Quiz aus und starte eine Runde.'
+
+    );
+
+  }
+
+  const z = quiz;
+
+  // =====================================
+  // ABGESCHLOSSENES QUIZ
+  // =====================================
+
+  if (z.finished) {
+
+    const missed = z.questions.filter(
+
+      q => !q.ok
+
+    );
+
+    return `
+
+      <h3>
+
+        ${z.score} von ${z.questions.length}
+        richtig
+
+      </h3>
+
+      <p>
+
+        ${z.points} / ${z.max} Punkte
+
+        ·
+
+        ${Math.round(
+
+          100 * z.points / z.max
+
+        )} %
+
+      </p>
+
+      ${missed.length
+
+        ? `
+
+          <h3>
+
+            Wiederhole diese Themen
+
+          </h3>
+
+          ${missed.map(
+
+            q => `
+
+              <details>
+
+                <summary>
+
+                  ${escape(
+
+                    q.qTopic || q.subject
+
+                  )}
+
+                  ·
+
+                  ${escape(q.question)}
+
+                </summary>
+
+                ${escape(qSolution(q))}
+
+                <p>
+
+                  ${escape(q.qWhy)}
+
+                </p>
+
+              </details>
+
+            `
+
+          ).join('')}
+
+          ${button(
+
+            'Fehler wiederholen',
+
+            'id="q-repeat"'
+
+          )}
+
+        `
+
+        : '<p>Alle Fragen richtig.</p>'
+
+      }
+
+    `;
+
+  }
+
+  // =====================================
+  // AKTUELLE FRAGE
+  // =====================================
+
+  const q = z.questions[z.index];
+
+  return `
+
+    <small>
+
+      Frage ${z.index + 1}
+
+      von ${z.questions.length}
+
+      ·
+
+      ${escape(q.qLevel)}
+
+      ·
+
+      ${q.qPoints} P.
+
+    </small>
+
+    <progress
+
+      max="${z.questions.length}"
+
+      value="${
+
+        z.index +
+
+        Number(z.answer !== null)
+
+      }"
+
+    ></progress>
+
+    <h3>
+
+      ${escape(q.question)}
+
+    </h3>
+
+    ${q.qPic
+
+      ? `<img
+
+           class="note-photo"
+
+           src="${notePhoto(q.qPic)}"
+
+           alt="${escape(q.qAlt)}"
+
+         >`
+
+      : ''
+
+    }
+
+    ${z.answer === null
+
+      ? `
+
+        <form
+
+          id="q-answer"
+
+          class="stack"
+
+        >
+
+          ${qInputs(q)}
+
+          <small role="alert"></small>
+
+          ${submit('Prüfen')}
+
+        </form>
+
+      `
+
+      : `
+
+        <p role="status">
+
+          ${q.ok
+
+            ? 'Richtig!'
+
+            : 'Noch nicht richtig.'}
+
+        </p>
+
+        <p>
+
+          Lösung · ${escape(qSolution(q))}
+
+        </p>
+
+        <p>
+
+          ${escape(q.qWhy)}
+
+        </p>
+
+        ${action(
+
+          z.index + 1 === z.questions.length
+
+            ? 'Ergebnis anzeigen'
+
+            : 'Weiter',
+
+          'next-question'
+
+        )}
+
+      `
+
+    }
+
+  `;
+
+}
+// =========================================
+// 10. ANTWORTEN AUSWERTEN
+// =========================================
+
+$('view').addEventListener('submit', e => {
+
+  // Nur das aktive Quizformular bearbeiten
+
+  if (
+
+    e.target.id !== 'q-answer' ||
+
+    !quiz ||
+
+    quiz.finished ||
+
+    quiz.answer !== null
+
+  ) {
+
+    return;
+
+  }
+
+  e.preventDefault();
+
+  const q = quiz.questions[quiz.index];
+
+  const a = new FormData(
+
+    e.target
+
+  ).getAll('reply');
+
+  // Leere Eingaben verhindern
+
+  if (
+
+    !a.length ||
+
+    a.some(x => !x.trim())
+
+  ) {
+
+    e.target.querySelector(
+
+      '[role=alert]'
+
+    ).textContent =
+
+      'Bitte antworte zuerst.';
+
+    return;
+
+  }
+
+  // =====================================
+  // NUMERISCHE ANTWORT
+  // =====================================
+
+  if (q.qType === 'num') {
+
+    q.ok =
+
+      qNumber(a[0]) ===
+
+      qNumber(q.options[0]);
+
+  }
+
+  // =====================================
+  // FREITEXT UND LÜCKENTEXT
+  // =====================================
+
+  else if (
+
+    [
+
+      'free',
+
+      'gap'
+
+    ].includes(q.qType)
+
+  ) {
+
+    q.ok = q.options.some(
+
+      x => qNorm(x) === qNorm(a[0])
+
+    );
+
+  }
+
+  // =====================================
+  // ZUORDNUNG UND REIHENFOLGE
+  // =====================================
+
+  else if (
+
+    [
+
+      'pair',
+
+      'order'
+
+    ].includes(q.qType)
+
+  ) {
+
+    q.ok = a.every(
+
+      (v, i) => Number(v) === i
+
+    );
+
+  }
+
+  // =====================================
+  // AUSWAHLFRAGEN
+  // =====================================
+
+  else {
+
+    q.ok =
+
+      a.length === q.qKeys.length &&
+
+      a.every(
+
+        x => q.qKeys.includes(Number(x))
+
+      );
+
+  }
+
+  // Antwort merken
+
+  quiz.answer = a;
+
+  // Punkte vergeben
+
+  if (q.ok) {
+
+    quiz.score++;
+
+    quiz.points += q.qPoints;
+
+  }
+
+  // Rückmeldung anzeigen
+
+  updateQuiz(
+
+    '[data-action="next-question"]'
+
+  );
+
+});
+// =========================================
+// 11. QUIZ STARTEN
+// =========================================
+
+function startQuiz(mode, retry) {
+
+  // Individuelles Quiz erkennen
+
+  const group = mode.startsWith('set:')
+
+    ? JSON.parse(mode.slice(4))
+
+    : null;
+
+  const own =
+
+    mode.startsWith('own:') || group;
+
+  // Fach ermitteln
+
+  const subject = group
+
+    ? group[0]
+
+    : own
+
+      ? mode.slice(4)
+
+      : mode;
+
+  // =====================================
+  // FRAGEN AUSWÄHLEN
+  // =====================================
+
+  const list = retry || (
+
+    own
+
+      ? data().quizzes
+
+      : examples
+
+  ).filter(
+
+    q =>
+
+      mode === 'mixed' ||
+
+      (
+
+        q.subject === subject &&
+
+        (
+
+          !group ||
+
+          q.qTitle === group[1]
+
+        )
+
+      )
+
+  );
+
+  if (!list.length) {
+
+    return announce(
+
+      'Keine passenden Fragen.'
+
+    );
+
+  }
+
+  // Einstellung für zufällige Reihenfolge
+
+  const random =
+
+    $('quiz-form')?.elements.random.checked ?? true;
 
   quizMode = mode;
+
+  // =====================================
+  // FRAGEN VORBEREITEN
+  // =====================================
+
+  const questions = (
+
+    random
+
+      ? shuffle(list)
+
+      : list
+
+  ).map(q => {
+
+    const ids = q.options.map(
+
+      (_, i) => i
+
+    );
+
+    return {
+
+      ...q,
+
+      ok: false,
+
+      qType: q.qType || 'one',
+
+      qPoints: q.qPoints || 1,
+
+      qLevel: q.qLevel || 'Mittel',
+
+      qKeys: q.qKeys || [q.correct],
+
+      indices: q.qType === 'bool'
+
+        ? ids
+
+        : shuffle(ids)
+
+    };
+
+  });
+
+  // =====================================
+  // QUIZSTATUS INITIALISIEREN
+  // =====================================
+
   quiz = {
-    title: mode === 'mixed' ? 'Gemischtes Beispielquiz' : subject,
+
+    title: mode === 'mixed'
+
+      ? 'Gemischtes Beispielquiz'
+
+      : subject,
+
+    questions,
+
     index: 0,
-    score: 0,
+
     answer: null,
+
     finished: false,
-    questions: shuffle(questions).map(item => {
-      const options = shuffle(item.options);
-      return { ...item, options, correct: options.indexOf(item.options[item.correct]) };
-    })
+
+    score: 0,
+
+    points: 0,
+
+    max: questions.reduce(
+
+      (sum, q) => sum + q.qPoints,
+
+      0
+
+    )
+
   };
-  updateQuiz('[data-answer]');
+
+  updateQuiz('input,select');
+
 }
+
+// =========================================
+// 12. FEHLERWIEDERHOLUNG
+// =========================================
+
+$('view').addEventListener('click', e => {
+
+  if (
+
+    e.target.closest('#q-repeat') &&
+
+    quiz?.finished
+
+  ) {
+
+    startQuiz(
+
+      quizMode,
+
+      quiz.questions.filter(
+
+        q => !q.ok
+
+      )
+
+    );
+
+  }
+
+});
+// =========================================
+// 13. QUIZ-HAUPTSEITE
+// =========================================
+
+function quizScreen() {
+
+  const q = editable('quizzes');
+
+  const own = data().quizzes;
+
+  // =====================================
+  // INDIVIDUELLE QUIZGRUPPEN
+  // =====================================
+
+  const sets = new Set(
+
+    own
+
+      .filter(x => x.qTitle)
+
+      .map(
+
+        x => JSON.stringify([
+
+          x.subject,
+
+          x.qTitle
+
+        ])
+
+      )
+
+  );
+
+  // =====================================
+  // VERFÜGBARE QUIZ AUSWÄHLEN
+  // =====================================
+
+  const choices =
+
+    option(
+
+      'mixed',
+
+      'Gemischtes Beispielquiz',
+
+      quizMode
+
+    ) +
+
+    subjects(examples).map(
+
+      s => option(
+
+        s,
+
+        s,
+
+        quizMode
+
+      )
+
+    ).join('') +
+
+    subjects(own).map(
+
+      s => option(
+
+        'own:' + s,
+
+        'Eigene Fragen · ' + s,
+
+        quizMode
+
+      )
+
+    ).join('') +
+
+    [...sets].map(
+
+      s => option(
+
+        'set:' + s,
+
+        JSON.parse(s).join(' · '),
+
+        quizMode
+
+      )
+
+    ).join('');
+
+  // =====================================
+  // QUIZ-OBERFLÄCHE
+  // =====================================
+
+  return `
+
+    <div class="columns">
+
+      ${panel(`
+
+        <h2>Wissen testen</h2>
+
+        <form id="quiz-form">
+
+          <label>
+
+            Quiz
+
+            <select name="mode">
+
+              ${choices}
+
+            </select>
+
+          </label>
+
+          <label class="check">
+
+            <input
+
+              type="checkbox"
+
+              name="random"
+
+              checked
+
+            >
+
+            Fragen mischen
+
+          </label>
+
+          ${submit('Quiz starten')}
+
+        </form>
+
+        <div
+
+          id="quiz-stage"
+
+          class="stack"
+
+        >
+
+          ${quizStage()}
+
+        </div>
+
+      `)}
+
+      ${entryForm(
+
+        'quizzes',
+
+        'Eigene Frage erstellen',
+
+        input(
+
+          'Frage',
+
+          'question',
+
+          q.question,
+
+          'required maxlength="500"'
+
+        ) +
+
+        input(
+
+          'Fach',
+
+          'subject',
+
+          q.subject,
+
+          'maxlength="100"'
+
+        ) +
+
+        qEditor(q),
+
+        'Frage speichern'
+
+      )}
+
+    </div>
+
+    <h2>Deine Fragen</h2>
+
+    <div class="stack">
+
+      ${own.map(
+
+        x => `
+
+          <article class="item row between">
+
+            <div>
+
+              ${pill(x.subject)}
+
+              ${pill(
+
+                qTypes()[x.qType] ||
+
+                'Single Choice'
+
+              )}
+
+              <h3>
+
+                ${escape(x.question)}
+
+              </h3>
+
+              ${escape(x.qTitle)}
+
+            </div>
+
+            ${controls('quizzes', x)}
+
+          </article>
+
+        `
+
+      ).join('') ||
+
+      empty('Noch keine eigenen Fragen.')}
+
+    </div>
+
+    <h2>Letzte Quizversuche</h2>
+
+    <div
+
+      class="stack"
+
+      id="q-history"
+
+    >
+
+      ${qHistory()}
+
+    </div>
+
+  `;
+
+}
+// =========================================
+// 14. QUIZVERLAUF
+// =========================================
+
+function qHistory() {
+
+  return data().results
+
+    .slice()
+
+    .sort(
+
+      (a, b) => b.date.localeCompare(a.date)
+
+    )
+
+    .slice(0, 8)
+
+    .map(
+
+      r => `
+
+        <div class="item">
+
+          ${escape(r.title)}
+
+          ·
+
+          ${dateLabel(r.date)}
+
+          ·
+
+          ${r.score}/${r.total} richtig
+
+          ${
+
+            Number.isInteger(r.qEarned) &&
+
+            Number.isInteger(r.qMax)
+
+              ? ' · ' +
+
+                r.qEarned +
+
+                '/' +
+
+                r.qMax +
+
+                ' Punkte'
+
+              : ''
+
+          }
+
+        </div>
+
+      `
+
+    ).join('') ||
+
+    empty('Noch keine Versuche.');
+
+}
+
+// =========================================
+// 15. QUIZANZEIGE AKTUALISIEREN
+// =========================================
 
 function updateQuiz(focus) {
+
   $('quiz-stage').innerHTML = quizStage();
-  if (focus) $('quiz-stage').querySelector(focus)?.focus();
+
+  $('quiz-stage')
+
+    .querySelector(focus)
+
+    ?.focus();
+
 }
 
-function nextQuestion() {
-  if (!quiz || quiz.finished || quiz.answer === null) return;
+// =========================================
+// 16. NÄCHSTE FRAGE ODER ABSCHLUSS
+// =========================================
 
-  if (quiz.index + 1 < quiz.questions.length) {
-    quiz.index++;
-    quiz.answer = null;
-    updateQuiz('[data-answer]');
+function nextQuestion() {
+
+  if (
+
+    !quiz ||
+
+    quiz.finished ||
+
+    quiz.answer === null
+
+  ) {
+
     return;
+
   }
+
+  // Weitere Frage verfügbar
+
+  if (
+
+    quiz.index + 1 < quiz.questions.length
+
+  ) {
+
+    quiz.index++;
+
+    quiz.answer = null;
+
+    return updateQuiz('input,select');
+
+  }
+
+  // =====================================
+  // ERGEBNIS ERSTELLEN
+  // =====================================
 
   const result = {
-    id: id(), title: quiz.title, date: today(),
-    score: quiz.score, total: quiz.questions.length
+
+    id: id(),
+
+    title: quiz.title,
+
+    date: today(),
+
+    score: quiz.score,
+
+    total: quiz.questions.length,
+
+    qEarned: quiz.points,
+
+    qMax: quiz.max
+
   };
 
-   if (save(
-    (draft, active) => active.data.results.unshift(result),
+  // =====================================
+  // ERGEBNIS UND XP SPEICHERN
+  // =====================================
+
+  if (save(
+
+    (_, p) =>
+
+      p.data.results.unshift(result),
+
     'Quizversuch gespeichert.',
+
     'quiz:' + result.id
+
   )) {
+
     quiz.finished = true;
-    render();
+
+    updateQuiz('button');
+
+    $('q-history').innerHTML = qHistory();
+
   }
+
 }
 
 const prompts = [
@@ -11264,6 +13209,15 @@ function render() {
 
    $('view').innerHTML = content + hints;
     // =========================================
+  // ERWEITERTEN QUIZ-EDITOR INITIALISIEREN
+  // =========================================
+
+  if (page === 'quiz') {
+
+    initQEditor();
+
+  }
+    // =========================================
   // ERWEITERTEN KARTEIKARTEN-EDITOR STARTEN
   // =========================================
 
@@ -11372,9 +13326,101 @@ function navigate(target) {
 function saveEntry(type, values) {
   const previous = editable(type);
   if (type === 'tasks') values.done = previous.done ?? false;
+   // =========================================
+  // STUDYPRO – ERWEITERTE QUIZFRAGEN SPEICHERN
+  // =========================================
+
   if (type === 'quizzes') {
-    values.options = [0, 1, 2, 3].map(index => values['choice' + index]);
-    values.correct = Number(values.correct);
+
+    // Laufende Bildverarbeitung berücksichtigen
+
+    if ($('q-file')?.disabled) {
+
+      return announce(
+
+        'Bild wird noch geladen.'
+
+      );
+
+    }
+
+    // Antworten aus dem mehrzeiligen Textfeld lesen
+
+    values.options = values.qLines
+
+      .split(/\r?\n/)
+
+      .map(x => x.trim())
+
+      .filter(Boolean);
+
+    // Maximale Antwortlänge überprüfen
+
+    if (
+
+      values.options.some(
+
+        x => x.length > 500
+
+      )
+
+    ) {
+
+      return announce(
+
+        'Maximal 500 Zeichen je Antwort.'
+
+      );
+
+    }
+
+    // Richtige Antwortnummern übernehmen
+
+    const keys = values.qNums
+
+      .split(',')
+
+      .map(
+
+        x => Number(x.trim()) - 1
+
+      );
+
+    // Bei diesen Fragetypen ist nur
+    // eine richtige Antwort erlaubt
+
+    if (
+
+      [
+
+        'one',
+
+        'bool',
+
+        'image'
+
+      ].includes(values.qType) &&
+
+      keys.length !== 1
+
+    ) {
+
+      return announce(
+
+        'Gib genau eine richtige Nummer an.'
+
+      );
+
+    }
+
+    // Kompatibilität mit alten Quizfragen
+
+    values.correct = keys[0];
+
+    // Mehrere richtige Antworten ermöglichen
+
+    values.qKeys = keys;
+
   }
 
    if (type === 'notes') {
@@ -11389,7 +13435,9 @@ function saveEntry(type, values) {
   });
   if (!item) {
     const message = type === 'grades' ? 'Gib ein Fach und eine Note zwischen 1 und 6 ein.'
-      : type === 'quizzes' ? 'Gib eine Frage und vier unterschiedliche Antworten ein.'
+            : type === 'quizzes'
+
+        ? 'Prüfe Fragetyp, Antworten und richtige Nummern.'
       : 'Fülle die Pflichtfelder aus.';
     return announce(message);
   }
@@ -11615,12 +13663,6 @@ document.addEventListener('click', event => {
 
   if (target.page) return navigate(target.page);
   if (target.prompt !== undefined) return ask(prompts[Number(target.prompt)][1]);
-
-  if (target.answer !== undefined && quiz && quiz.answer === null && !quiz.finished) {
-    quiz.answer = Number(target.answer);
-    if (quiz.answer === quiz.questions[quiz.index].correct) quiz.score++;
-    return updateQuiz('[data-action="next-question"]');
-  }
 
   switch (target.action) {
           case 'export-progress':
@@ -13891,7 +15933,15 @@ function schoolDetail(f) {
         const body =
           r.body ||
           r.back ||
-          r.options?.[r.correct] ||
+                  (
+
+            type === 'quizzes'
+
+              ? qSolution(r)
+
+              : ''
+
+          ) ||
           '';
 
         return `
