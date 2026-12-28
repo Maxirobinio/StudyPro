@@ -11062,7 +11062,344 @@ function showExam() {
 // =========================================
 // 11. PRÜFUNG ENDGÜLTIG ABGEBEN
 // =========================================
+// =========================================
+// STUDYPRO – SCHRITT 21.3
+// INTELLIGENTES FEHLERTRAINING
+// =========================================
 
+
+// =========================================
+// 1. EINDEUTIGE FRAGENKENNUNG
+// =========================================
+
+function errorKey(q) {
+
+  // Selbst erstellte Quizfragen
+
+  if (q.id) {
+
+    return 'own:' + q.id;
+
+  }
+
+  // Integrierte Beispielfragen
+
+  return 'demo:' +
+    q.subject +
+    ':' +
+    q.question;
+
+}
+
+
+// =========================================
+// 2. PERSÖNLICHE FEHLERLISTE LADEN
+// =========================================
+
+function errorMap(p) {
+
+  const rows = Array.isArray(p.quizErrors)
+
+    ? p.quizErrors
+
+    : [];
+
+  return new Map(
+
+    rows.filter(r =>
+
+      Array.isArray(r) &&
+
+      typeof r[0] === 'string' &&
+
+      [0, 1].includes(r[1])
+
+    )
+
+  );
+
+}
+
+
+// =========================================
+// 3. LERNFORTSCHRITT AKTUALISIEREN
+// =========================================
+
+function recordErrors(p, questions) {
+
+  const errors = errorMap(p);
+
+  for (const q of questions) {
+
+    const key = errorKey(q);
+
+    // Falsche Antwort oder offene Frage
+
+    if (!q.ok) {
+
+      errors.set(key, 0);
+
+    }
+
+    // Erste richtige Wiederholung
+
+    else if (errors.get(key) === 0) {
+
+      errors.set(key, 1);
+
+    }
+
+    // Zweite richtige Wiederholung
+
+    else {
+
+      errors.delete(key);
+
+    }
+
+  }
+
+  // Fehlerliste im Profil speichern
+
+  p.quizErrors = [...errors];
+
+}
+
+
+// =========================================
+// 4. WISSENSLÜCKEN ERKENNEN
+// =========================================
+
+function errorGroups() {
+
+  const errors = errorMap(profile());
+
+  const groups = new Map();
+
+  // Eigene Fragen und Beispielfragen
+
+  for (const q of [
+
+    ...examples,
+
+    ...data().quizzes
+
+  ]) {
+
+    const hits = errors.get(
+
+      errorKey(q)
+
+    );
+
+    // Bereits beherrschte Fragen überspringen
+
+    if (hits === undefined) continue;
+
+    // Fach und Thema kombinieren
+
+    const topic = [
+
+      q.subject,
+
+      q.qTopic
+
+    ].filter(Boolean).join(' · ');
+
+    // Neue Themengruppe erstellen
+
+    if (!groups.has(topic)) {
+
+      groups.set(topic, []);
+
+    }
+
+    groups.get(topic).push({
+
+      q,
+
+      hits
+
+    });
+
+  }
+
+  // Größte Wissenslücken zuerst anzeigen
+
+  return [...groups].sort(
+
+    (a, b) => b[1].length - a[1].length
+
+  );
+
+}
+
+
+// =========================================
+// 5. PERSÖNLICHES FEHLERTRAINING
+// =========================================
+
+function errorPanel() {
+
+  // Während einer laufenden Runde ausblenden
+
+  if (quiz && !quiz.finished) {
+
+    return '';
+
+  }
+
+  const groups = errorGroups();
+
+  // Keine offenen Fehler vorhanden
+
+  if (!groups.length) {
+
+    return panel(`
+
+      <h2>Fehlertraining</h2>
+
+      <p>
+
+        Keine offenen Fragen.
+
+      </p>
+
+    `);
+
+  }
+
+  // Persönliche Lernempfehlung
+
+  return panel(`
+
+    <h2>Fehlertraining</h2>
+
+    <p>
+
+      Beginne mit
+
+      <strong>
+
+        ${escape(groups[0][0])}
+
+      </strong>.
+
+      Nach zwei richtigen Antworten in Folge
+      verschwindet eine Frage.
+
+    </p>
+
+    ${button(
+
+      'Alle Fehler üben',
+
+      'data-train="all"'
+
+    )}
+
+    ${groups.map(([topic, rows], i) => `
+
+      <details>
+
+        <summary>
+
+          ${escape(topic)}
+
+          (${rows.length})
+
+        </summary>
+
+        <ul>
+
+          ${rows.map(({ q, hits }) => `
+
+            <li>
+
+              ${escape(q.question)}
+
+              ·
+
+              ${hits}/2 richtig
+
+            </li>
+
+          `).join('')}
+
+        </ul>
+
+        ${button(
+
+          'Dieses Thema üben',
+
+          `data-train="${i}"`,
+
+          'secondary'
+
+        )}
+
+      </details>
+
+    `).join('')}
+
+  `);
+
+}
+
+
+// =========================================
+// 6. FEHLERTRAINING STARTEN
+// =========================================
+
+$('view').addEventListener('click', e => {
+
+  const key = e.target
+
+    .closest('[data-train]')
+
+    ?.dataset.train;
+
+  // Nur im Quizbereich zulassen
+
+  if (
+
+    key === undefined ||
+
+    page !== 'quiz' ||
+
+    (quiz && !quiz.finished)
+
+  ) {
+
+    return;
+
+  }
+
+  const groups = errorGroups();
+
+  // Alle Fehler oder ausgewähltes Thema
+
+  const rows = key === 'all'
+
+    ? groups.flatMap(g => g[1])
+
+    : groups[Number(key)]?.[1];
+
+  // Vorhandenes Quiz-System verwenden
+
+  if (rows?.length) {
+
+    startQuiz(
+
+      'Fehlertraining',
+
+      rows.map(row => row.q)
+
+    );
+
+  }
+
+});
 function submitExam(expired) {
 
   if (!examRunning()) return;
@@ -11180,10 +11517,20 @@ function submitExam(expired) {
 
   if (save(
 
-    (_, p) =>
+    (_, p) => {
 
-      p.data.results.unshift(r),
+      // Prüfungsergebnis speichern
 
+      p.data.results.unshift(r);
+
+      // Prüfungsfehler übernehmen
+
+      recordErrors(
+        p,
+        z.questions
+      );
+
+    },
     expired
 
       ? 'Zeit abgelaufen. Prüfung gespeichert.'
@@ -12351,7 +12698,11 @@ function quizScreen() {
       empty('Noch keine eigenen Fragen.')}
 
     </div>
+    <div id="error-training">
 
+      ${errorPanel()}
+
+    </div>
     <h2>Letzte Quizversuche</h2>
 
     <div
@@ -12458,7 +12809,9 @@ function qHistory() {
 function updateQuiz(focus) {
 
   $('quiz-stage').innerHTML = quizStage();
+  // Persönliches Fehlertraining aktualisieren
 
+  $('error-training').innerHTML = errorPanel();
   $('quiz-stage')
 
     .querySelector(focus)
@@ -12531,10 +12884,20 @@ function nextQuestion() {
 
   if (save(
 
-    (_, p) =>
+     (_, p) => {
 
-      p.data.results.unshift(result),
+      // Quizversuch speichern
 
+      p.data.results.unshift(result);
+
+      // Persönliche Fehlerliste aktualisieren
+
+      recordErrors(
+        p,
+        quiz.questions
+      );
+
+    },
     'Quizversuch gespeichert.',
 
     'quiz:' + result.id
@@ -14349,7 +14712,7 @@ function profilesScreen() {
         ${item.id === state.active ? pill('Aktiv') : button('Profil öffnen', `data-action="switch-profile" data-id="${escape(item.id)}"`, 'secondary')}
                 ${canRemoveProfile()
           ? button(
-       'Lernprofil sofort löschen',
+       'Lernprofil löschen',
               `data-remove-profile="${escape(item.id)}"`,
               'danger'
             )
