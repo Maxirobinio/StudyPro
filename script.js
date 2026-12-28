@@ -1810,7 +1810,51 @@ function announce(message, kind = 'info') {
   // in die Benutzeroberfläche einsetzen.
 
   box.textContent = message;
+  // =========================================
+  // STUDYPRO – LEVELAUFSTIEG ANIMIEREN
+  // =========================================
 
+  if (
+
+    kind === 'success' &&
+
+    /Level [0-9]+/.test(message) &&
+
+    !matchMedia(
+
+      '(prefers-reduced-motion: reduce)'
+
+    ).matches
+
+  ) {
+
+    box.animate?.(
+
+      [
+
+        {
+
+          opacity: 0.4
+
+        },
+
+        {
+
+          opacity: 1
+
+        }
+
+      ],
+
+      {
+
+        duration: 420
+
+      }
+
+    );
+
+  }
 
   // =========================================
   // AUTOMATISCHES AUSBLENDEN
@@ -1977,15 +2021,17 @@ function dailyPanel() {
 
   const { xp, days } = profile().progress;
 
-  const count = days[today()]?.actions.length ?? 0;
+   const count = StudyXP.count(
+
+    days[today()]
+
+  );
 
   return panel(`
 
     <div class="row between">
 
       <h2>Dein Tagesziel</h2>
-
-      ${pill(xp + ' XP insgesamt')}
 
     </div>
 
@@ -1997,14 +2043,11 @@ function dailyPanel() {
 
     <strong>
       ${count >= dailyGoal
-        ? 'Ziel erreicht! 30 Bonus-XP erhalten.'
+             ? 'Tagesziel erreicht!'
         : count + ' von ' + dailyGoal + ' Lernaktivitäten'}
     </strong>
     ${mascotPanel(count)}
-    <p>
-      Jede erledigte Aufgabe und jedes abgeschlossene
-      Quiz bringen 10 XP. Jede Aufgabe zählt einmal am Tag.
-    </p>
+        ${StudyXP.panelHTML()}
 
     <div class="row">
 
@@ -2023,7 +2066,17 @@ function dailyPanel() {
 // STUDYPRO – SICHERES SPEICHERSYSTEM
 // =========================================
 
-function save(change, message, activity = null) {
+function save(
+
+  change,
+
+  message,
+
+  activity = null,
+
+  round = null
+
+) {
 
   // Gesperrte oder beschädigte Speicherstände
   // dürfen nicht überschrieben werden.
@@ -2063,55 +2116,21 @@ function save(change, message, activity = null) {
     // XP UND TAGESBELOHNUNGEN
     // =========================================
 
+      // =========================================
+    // STUDYPRO – ZENTRALE XP-VERGABE
+    // =========================================
+
     if (activity) {
 
-      const active = profile(draft);
+      message += StudyXP.award(
 
-      const progress = active.progress;
+        profile(draft),
 
-      const day = progress.days[today()] ??= {
+        activity,
 
-        actions: []
+        round
 
-      };
-
-
-      // Dieselbe Aktivität darf an einem Tag
-      // nur einmal belohnt werden.
-
-      if (!day.actions.includes(activity)) {
-
-        day.actions.push(activity);
-
-
-        // Tagesziel überprüfen
-
-        const bonus =
-          day.actions.length === dailyGoal;
-
-
-        // Erfahrungspunkte vergeben
-
-        progress.xp += bonus ? 40 : 10;
-
-
-        // Fachbezogene Punkte aktualisieren
-
-        addSubjectXP(
-          active,
-          activity
-        );
-
-
-        // Erfolgsmeldung ergänzen
-
-        message += bonus
-
-          ? ' Tagesziel erreicht! +40 XP'
-
-          : ' +10 XP';
-
-      }
+      );
 
     }
 
@@ -3248,9 +3267,8 @@ function dashboard() {
 
         <small>
 
-          Es zählen Aufgaben und
-          Quizversuche mit XP.
-
+      Es zählen Karten, Aufgaben und Quizversuche,
+auch ohne XP.
         </small>
 
       `)}
@@ -7306,10 +7324,17 @@ function cardRound() {
 
           ${seconds} Sekunden
 
-          ·
+                 ${profile().progress.pauseXP
 
-          +${profile().progress.xp - xp} XP
+            ? ''
 
+            : ' · +' +
+
+              (profile().progress.xp - xp) +
+
+              ' XP'
+
+          }
         </p>
 
         <p>
@@ -12758,7 +12783,9 @@ function submitExam(expired) {
 
       : 'Prüfung gespeichert.',
 
-    'quiz:' + r.id
+       'quiz:' + r.id,
+
+    z
 
   )) {
 
@@ -14125,7 +14152,9 @@ function nextQuestion() {
     },
     'Quizversuch gespeichert.',
 
-    'quiz:' + result.id
+        'quiz:' + result.id,
+
+    quiz
 
   )) {
 
@@ -18172,7 +18201,7 @@ function exportProgress() {
   ]);
 
   const rows = [
-    'Datum;Aufgaben mit XP;Quizversuche;Richtige Antworten;Fragen;Tagesziel erreicht;Tages-XP'
+ 'Datum;Aufgabenabschlüsse;Quizversuche;Richtige Antworten;Fragen;Tagesziel erreicht;Tages-XP'
   ];
 
   for (const date of [...dates].sort()) {
@@ -18191,11 +18220,16 @@ function exportProgress() {
       r => r.date === date
     );
 
-    const reached = actions.length >= dailyGoal;
+      // Tatsächlichen Tagesfortschritt ermitteln
 
-    const xp = actions.length * 10
-      + (reached ? 30 : 0);
+    const reached =
 
+      StudyXP.count(days[date]) >= dailyGoal;
+
+
+    // Tatsächlich vergebene Erfahrungspunkte
+
+    const xp = StudyXP.daily(days[date]);
     rows.push([
 
       date,
@@ -18274,68 +18308,12 @@ function subjectKey(name) {
 // FACHPUNKTE VERGEBEN
 // =========================================
 
-function addSubjectXP(active, activity) {
+// =========================================
+// STUDYPRO – FACHBEZOGENE ERFAHRUNGSPUNKTE
+// =========================================
 
-  let name;
-  // =========================================
-  // STUDYPRO – KARTEIKARTEN-XP
-  // =========================================
-
-  if (activity.startsWith('card:')) {
-
-    name = active.data.cards.find(
-
-      card => card.id === activity.slice(5)
-
-    )?.subject;
-
-  }
-  // Aufgaben auswerten
-
-  if (activity.startsWith('task:')) {
-
-    name = active.data.tasks.find(
-      task => task.id === activity.slice(5)
-    )?.subject;
-
-  }
-
-  // Fachquiz auswerten
-
-  else if (
-    activity.startsWith('quiz:') &&
-    quizMode !== 'mixed'
-  ) {
-
-    name = active.data.results.find(
-      result => result.id === activity.slice(5)
-    )?.title;
-
-  }
-
-  if (!name) return;
-
-
-  // Fachspeicher vorbereiten
-
-  const scores =
-    active.progress.subjects ??= {};
-
-  const key = subjectKey(name);
-
-  const entry = scores[key] ??= {
-
-    name: name,
-    xp: 0
-
-  };
-
-
-  // Punkte hinzufügen
-
-  entry.xp += 10;
-
-}
+// Die zentrale Vergabe der Erfahrungspunkte
+// erfolgt seit Version 27.0.0 über xp.js.
 
 
 // =========================================
@@ -18434,7 +18412,15 @@ function goalsScreen() {
   return `<div class="stack">
     <div>${go('Zur Übersicht','home')}</div>
     ${panel(`<h2>Meine Fachziele</h2>
-      <p>Aufgaben und Fachquiz bringen je 10 Fach-XP. Um ein Ziel zu entfernen, leere das Feld und speichere.</p>
+     <p>
+
+  Basispunkte zählen auch für das zugehörige Fach.
+
+  Boni zählen nur insgesamt.
+
+  Zum Entfernen Ziel leeren und speichern.
+
+</p>
       <div class="columns">
         <label>Fach suchen oder hinzufügen
           <input type="search" maxlength="100" id="subject-search" placeholder="z. B. Mathematik">
