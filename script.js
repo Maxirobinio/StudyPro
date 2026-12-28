@@ -2992,6 +2992,30 @@ function dashboard() {
 
   return `
     ${SchoolCal.home()}
+        <details
+
+      class="panel"
+
+      id="study-stats"
+
+    >
+
+      <summary>
+
+        Lernstatistiken
+
+      </summary>
+
+
+      <div
+
+        id="stats-body"
+
+        class="stack"
+
+      ></div>
+
+    </details>
     <div class="home-top">
 
 
@@ -6140,8 +6164,17 @@ function filteredCards() {
 // =========================================
 // 1. ZENTRALE KARTEIKARTENBEWERTUNG
 // =========================================
+function gradeCard(
 
-function gradeCard(card, grade, now = Date.now()) {
+  card,
+
+  grade,
+
+  now = Date.now(),
+
+  cardStart
+
+) {
 
   // Nur gültige Bewertungen zulassen
 
@@ -6222,7 +6255,17 @@ function gradeCard(card, grade, now = Date.now()) {
       );
 
       if (!row) throw Error();
+      // Persönliche Kartenlernzeit speichern
 
+      StudyStats.card(
+
+        p,
+
+        row,
+
+        cardStart
+
+      );
       // Richtige Antworten
 
       const right =
@@ -6679,7 +6722,9 @@ function cardRound() {
   let back;
 
   let start;
+  // Startzeit der einzelnen Karte
 
+  let cardStart;
   let xp;
 
   let options;
@@ -6916,7 +6961,9 @@ function cardRound() {
   // =========================================
 
   function show() {
+    // Zeitmessung für die aktuelle Karte starten
 
+    cardStart = StudyStats.time('cards');
     shown = false;
 
     const c = queue[index];
@@ -7362,7 +7409,11 @@ function cardRound() {
 
       queue[index],
 
-      grade
+           grade,
+
+      Date.now(),
+
+      cardStart
 
     )) {
 
@@ -12688,7 +12739,9 @@ function submitExam(expired) {
     (_, p) => {
 
       // Prüfungsergebnis speichern
+      // Fach und Thema der Prüfung speichern
 
+      StudyStats.quizInfo(r, z);
       p.data.results.unshift(r);
 
       // Prüfungsfehler übernehmen
@@ -13419,7 +13472,9 @@ function startQuiz(mode, retry, config) {
   // =====================================
 
   quiz = {
+    // Startzeit des Quizversuchs
 
+    statStart: StudyStats.time('quiz'),
     title: mode === 'mixed'
 
       ? 'Gemischtes Beispielquiz'
@@ -14055,7 +14110,9 @@ function nextQuestion() {
      (_, p) => {
 
       // Quizversuch speichern
+      // Fach, Thema und Lernzeit übernehmen
 
+      StudyStats.quizInfo(result, quiz);
       p.data.results.unshift(result);
 
       // Persönliche Fehlerliste aktualisieren
@@ -15951,7 +16008,9 @@ const screens = {
 // =========================================
 
 function render() {
+  // Lernzeit beim Seitenwechsel aktualisieren
 
+  StudyStats.switchPage();
   // =========================================
   // 1. DESIGN DES AKTIVEN PROFILS ANWENDEN
   // =========================================
