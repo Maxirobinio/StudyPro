@@ -14221,42 +14221,7 @@ $('view').addEventListener('click', event => {
 
   if (!item) return;
 
-  const last = state.profiles.length === 1;
-
   const active = state.active === pid;
-
-  // Sicherheitsabfrage
-
-  const answer = prompt([
-    'Lernprofil „' +
-      item.name +
-      '“ mit seinen Lerndaten auf diesem Gerät löschen?',
-
-    'Das Konto bleibt bestehen. Für die Cloud danach „Jetzt synchronisieren“ wählen.',
-
-    last
-      ? 'Als Ersatz wird ein leeres Lernprofil angelegt.'
-      : active
-        ? 'Das erste verbleibende Profil wird geöffnet.'
-        : 'Das aktive Profil bleibt erhalten.',
-
-    'Vorher bei Bedarf eine Sicherung exportieren.',
-
-    'Zum Bestätigen den Profilnamen exakt eingeben:'
-
-  ].join('\n\n'));
-
-  // Benutzer hat abgebrochen
-
-  if (answer === null) return;
-
-  // Profilnamen überprüfen
-
-  if (answer !== item.name) {
-    return announce(
-      'Name stimmt nicht überein. Nichts gelöscht.'
-    );
-  }
 
   // Anmeldung und Profil erneut überprüfen
 
@@ -14384,7 +14349,7 @@ function profilesScreen() {
         ${item.id === state.active ? pill('Aktiv') : button('Profil öffnen', `data-action="switch-profile" data-id="${escape(item.id)}"`, 'secondary')}
                 ${canRemoveProfile()
           ? button(
-              'Lernprofil löschen',
+       'Lernprofil sofort löschen',
               `data-remove-profile="${escape(item.id)}"`,
               'danger'
             )
