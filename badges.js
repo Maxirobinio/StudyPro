@@ -651,69 +651,245 @@ return {
   // 11. PERSÖNLICHE ABZEICHENÜBERSICHT
   // =========================================
 
-  function view() {
+// =========================================
+// 11. PERSÖNLICHE ABZEICHENÜBERSICHT
+// =========================================
 
-    const g = profile().progress;
+function view() {
 
+  // Aktives Profil laden
 
-    // Bei pausierter Gamification ausblenden
+  const p = profile();
 
-    if (g.pauseXP) {
-
-      return '';
-
-    }
-
-
-    const won = g.badges?.won || {};
+  const g = p.progress;
 
 
-    const counts = progress(g);
+  // Bei pausierter Gamification ausblenden
+
+  if (g.pauseXP) {
+
+    return '';
+
+  }
 
 
-    // Anzahl freigeschalteter Abzeichen
+  // =====================================
+  // BISHERIGE ERFOLGE LADEN
+  // =====================================
 
-    const n = definitions.filter(
+  const won = g.badges?.won || {};
 
-      ([k]) => won[k]
+  const counts = progress(g);
 
-    ).length;
+
+  // =====================================
+  // FREIGESCHALTETE ABZEICHEN
+  // =====================================
+
+  const earned = definitions.filter(
+
+    ([k]) => won[k]
+
+  );
+
+
+  // =====================================
+  // NOCH OFFENE ABZEICHEN
+  // =====================================
+
+  const pending = definitions.filter(
+
+    ([k]) =>
+
+      !won[k] &&
+
+      k !== 'focus'
+
+  );
+
+
+  // =====================================
+  // INDIVIDUELLE ZIELWERTE
+  // =====================================
+
+  const target = key =>
+
+    key === 'week'
+
+      ? goal(g)
+
+      : definitions.find(
+
+          d => d[0] === key
+
+        )[3];
+
+
+  // =====================================
+  // PROZENTUALEN FORTSCHRITT BERECHNEN
+  // =====================================
+
+  const ratio = key =>
+
+    (counts[key] || 0) / target(key);
+
+
+  // Fast erreichte Abzeichen zuerst
+
+  pending.sort(
+
+    ([a], [b]) =>
+
+      ratio(b) - ratio(a)
+
+  );
+
+
+  // =====================================
+  // EINZELNE ABZEICHEN DARSTELLEN
+  // =====================================
+
+  function card([key, icon, name, , info]) {
+
+    const award = won[key];
+
+    const max = target(key);
+
+
+    // Fortschrittswerte begrenzen
+
+    const value = Math.min(
+
+      counts[key] || 0,
+
+      max
+
+    );
 
 
     return `
 
-      <details
+      <article class="item stack">
 
-        id="badge-panel"
+        <h3>
 
-        class="panel"
+          <span aria-hidden="true">
 
-      >
+            ${icon}
 
+          </span>
 
-        <summary>
+          ${name}
 
-          Abzeichen und Erfolge
-
-          ·
-
-          ${n}/${definitions.length}
-
-        </summary>
+        </h3>
 
 
-        <p>
+        <small>
 
-          Gespeicherte Tagesaktivitäten
-          und Lernplanboni zählen mit.
+          ${info}
 
-          Die Detailzähler starten mit
-          Version 28.
+        </small>
 
-          Freischaltdatum ist der Tag
-          der Prüfung.
 
-        </p>
+        ${award
+
+          ? `
+
+            <strong>
+
+              ✓ Freigeschaltet am
+
+              ${escape(
+
+                dateLabel(
+
+                  String(award.date)
+
+                )
+
+              )}
+
+            </strong>
+
+          `
+
+          : `
+
+            <progress
+
+              aria-label="${name}"
+
+              max="${escape(max)}"
+
+              value="${escape(value)}"
+
+              style="width:100%"
+
+            ></progress>
+
+
+            <strong>
+
+              ${escape(value)}
+
+              /
+
+              ${escape(max)}
+
+              ${value >= max
+
+                ? ' · Bereit zur Prüfung'
+
+                : ''
+
+              }
+
+            </strong>
+
+          `
+
+        }
+
+      </article>
+
+    `;
+
+  }
+
+
+  // =====================================
+  // GESAMTE PROFILANSICHT
+  // =====================================
+
+  return `
+
+    <details
+
+      id="badge-panel"
+
+      class="panel"
+
+      style="grid-column:1/-1"
+
+    >
+
+
+      <summary>
+
+        Abzeichen und Erfolge
+
+        ·
+
+        ${earned.length}/${earned.length + pending.length}
+
+        ·
+
+        ${escape(p.name)}
+
+      </summary>
+
+
+      <div class="stack">
 
 
         <p>
@@ -722,190 +898,168 @@ return {
 
           ·
 
-          ${counts.week}/${goal(g)}
+          ${counts.week}
 
-          Aktivitäten
+          von
+
+          ${goal(g)}
+
+          Aktivitäten mit XP
 
         </p>
 
 
-        <form id="badge-week">
+        <!-- ========================= -->
+        <!-- NOCH OFFENE ABZEICHEN     -->
+        <!-- ========================= -->
+
+        <details class="item">
+
+          <summary>
+
+            Noch offen (${pending.length})
+
+          </summary>
 
 
-          ${input(
+          <div class="columns">
 
-            'Wochenziel in Aktivitäten',
+            ${pending.map(card).join('') ||
 
-            'target',
+              '<p>Alle verfügbaren Ziele erreicht!</p>'
 
-            goal(g),
+            }
 
-            'type="number" min="1" max="100" step="1" required'
+          </div>
+
+        </details>
+
+
+        <!-- ========================= -->
+        <!-- FREIGESCHALTETE ABZEICHEN -->
+        <!-- ========================= -->
+
+        <details class="item">
+
+          <summary>
+
+            Freigeschaltet (${earned.length})
+
+          </summary>
+
+
+          <div class="columns">
+
+            ${earned.map(card).join('') ||
+
+              '<p>Hier erscheinen deine ersten Erfolge.</p>'
+
+            }
+
+          </div>
+
+        </details>
+
+
+        <!-- ========================= -->
+        <!-- ZUKÜNFTIGE ABZEICHEN      -->
+        <!-- ========================= -->
+
+        ${won.focus
+
+          ? ''
+
+          : `
+
+            <small>
+
+              Fokusmeister wird mit dem
+              Fokusmodus verfügbar.
+
+            </small>
+
+          `
+
+        }
+
+
+        <!-- ========================= -->
+        <!-- WOCHENZIEL                -->
+        <!-- ========================= -->
+
+        <details
+
+          class="item"
+
+          id="badge-options"
+
+        >
+
+          <summary>
+
+            Wochenziel und Erfolge prüfen
+
+          </summary>
+
+
+          <form
+
+            id="badge-week"
+
+            class="stack"
+
+          >
+
+            ${input(
+
+              'Wochenziel in Aktivitäten',
+
+              'target',
+
+              goal(g),
+
+              'type="number" min="1" max="100" step="1" required'
+
+            )}
+
+
+            ${submit(
+
+              'Wochenziel speichern'
+
+            )}
+
+          </form>
+
+
+          <p>
+
+            Das Freischaltdatum ist
+            der Tag der Prüfung.
+
+          </p>
+
+
+          ${button(
+
+            'Vorhandene Erfolge prüfen',
+
+            'id="badge-check"'
 
           )}
 
 
-          ${submit('Wochenziel speichern')}
+        </details>
 
 
-        </form>
+      </div>
 
 
-        <div class="columns">
+    </details>
 
+  `;
 
-          ${definitions.map(([
-
-            key,
-
-            icon,
-
-            name,
-
-            limit,
-
-            info
-
-          ]) => {
-
-
-            // Bereits freigeschaltetes Abzeichen
-
-            const earned = won[key];
-
-
-            // Individuelles Ziel ermitteln
-
-            const max = earned?.target ||
-
-              (
-
-                key === 'week'
-
-                  ? goal(g)
-
-                  : limit
-
-              );
-
-
-            // Fortschrittsbalken begrenzen
-
-            const value = earned
-
-              ? max
-
-              : Math.min(
-
-                  counts[key],
-
-                  max
-
-                );
-
-
-            return `
-
-              <article class="item stack">
-
-
-                <h3>
-
-                  <span aria-hidden="true">
-
-                    ${icon}
-
-                  </span>
-
-                  ${name}
-
-                </h3>
-
-
-                <small>
-
-                  ${info}
-
-                </small>
-
-
-                <progress
-
-                  aria-label="${name}"
-
-                  max="${escape(max)}"
-
-                  value="${escape(value)}"
-
-                  style="width:100%"
-
-                ></progress>
-
-
-                <strong>
-
-                  ${earned
-
-                    ? 'Freigeschaltet am ' +
-
-                      escape(
-
-                        dateLabel(
-
-                          String(earned.date)
-
-                        )
-
-                      )
-
-                    : key === 'focus'
-
-                      ? 'Noch nicht verfügbar'
-
-                      : 'Noch offen'
-
-                  }
-
-                  ·
-
-                  ${escape(value)}/${escape(max)}
-
-                </strong>
-
-
-              </article>
-
-            `;
-
-          }).join('')}
-
-
-        </div>
-
-
-        <p>
-
-          Abzeichen bleiben erhalten.
-
-          Die XP-Pause pausiert auch Abzeichen.
-
-        </p>
-
-
-        ${button(
-
-          'Vorhandene Erfolge prüfen',
-
-          'id="badge-check"'
-
-        )}
-
-
-      </details>
-
-    `;
-
-  }
+}
 
 
   // =========================================
@@ -954,7 +1108,14 @@ return {
       if ($('badge-panel')) {
 
         $('badge-panel').open = true;
+// Einstellungen nach dem Speichern
+// weiterhin geöffnet lassen.
 
+if ($('badge-options')) {
+
+  $('badge-options').open = true;
+
+}
       }
 
 
