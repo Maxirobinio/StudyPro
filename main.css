@@ -4816,3 +4816,37 @@ html[data-theme="dark"] .paper .ink-violett {
   max-width: 100%;
 
 }
+/* =========================================
+   STUDYPRO – ERWEITERTES QUIZ-SYSTEM
+   SCHRITT 21.1
+   ========================================= */
+
+/* Dynamisch ausgeblendete Eingabefelder */
+
+#entry-form[data-type="quizzes"] [hidden] {
+
+  display: none !important;
+
+}
+
+/* Responsive Darstellung der Quizbereiche */
+
+#q-image,
+
+#q-file,
+
+#quiz-stage,
+
+#q-answer,
+
+#q-answer select,
+
+#quiz-stage progress {
+
+  min-width: 0;
+
+  max-width: 100%;
+
+  overflow-wrap: anywhere;
+
+}
